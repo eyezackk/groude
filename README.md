@@ -1,6 +1,6 @@
 # groude
 
-**Claude Code ⇄ Grok Bot, from your terminal.** Ask your cloud "Grok Bot" agents questions, read
+**Claude Code ⇄ Grok Bot, from your terminal.** · [Website](https://eyezackk.github.io/groude/) Ask your cloud "Grok Bot" agents questions, read
 their chats and watch them think, from Claude Code or the `groude` CLI, with a live terminal HUD.
 
 ![groude HUD: bots thinking and replying live](docs/media/hud.gif)
@@ -109,3 +109,7 @@ Groups become HUD filters automatically. Without it, an example list is used.
 - `--allow-terminal` (bot → one scratch pane) is **Rex-only** and off by default. Read [docs/SECURITY.md](docs/SECURITY.md) before enabling it.
 - Parts of `src/` were first drafted by an AI agent and then reviewed and hardened. Review it yourself before you give it real tokens.
 - Unofficial; not affiliated with xAI, Anthropic, Cursor, Tailscale or Superlogical.
+
+## License
+
+[MIT](LICENSE)
