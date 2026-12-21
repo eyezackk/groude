@@ -104,7 +104,8 @@ Groups become HUD filters automatically. Without it, an example list is used.
 
 ## Status and caveats
 
-- Tested on macOS with Node 22, using Rex, tmux and background backends. Linux should work (CI runs there); Windows is untested.
+- Tested on macOS with Node 22, using Rex, tmux and background backends. Linux should work but is untested; Windows is untested.
+- CI (Ubuntu + macOS, Node 18/20/22) is ready in `docs/ci.yml.example`. Move it to `.github/workflows/ci.yml` to enable it (pushing workflow files needs a token with the `workflow` scope).
 - `--allow-terminal` (bot → one scratch pane) is **Rex-only** and off by default. Read [docs/SECURITY.md](docs/SECURITY.md) before enabling it.
 - Parts of `src/` were first drafted by an AI agent and then reviewed and hardened. Review it yourself before you give it real tokens.
 - Unofficial; not affiliated with xAI, Anthropic, Cursor, Tailscale or Superlogical.
