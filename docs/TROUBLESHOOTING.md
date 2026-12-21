@@ -16,4 +16,3 @@ Start with `groude doctor --e2e`. It checks almost everything below.
 | Python client: `CERTIFICATE_VERIFY_FAILED` | python.org Python on macOS has no CA bundle: `export SSL_CERT_FILE=/etc/ssl/cert.pem`. |
 | HUD looks garbled | Pane too narrow (< 60 cols). Widen or zoom it. |
 | Rex scratch pane disappears | Panes started as `rex run … zsh -i` closed by themselves in testing; groude uses `rex split` (plain shell) instead. If it's gone, the bot's terminal tools fail closed. `groude down && groude up --allow-terminal`. |
-| Bot's self-reported numbers are off ("32 bots" while listing 34) | Bots miscount. Verify against the actual list. |
