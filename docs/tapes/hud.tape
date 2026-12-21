@@ -8,8 +8,11 @@ Set Theme "Catppuccin Mocha"
 Set TypingSpeed 60ms
 Source docs/tapes/_setup.tape
 
-Type "groude demo --autoplay --port 9797" Sleep 300ms Enter
-Sleep 4.5s
+Hide
+Type "groude demo --autoplay --port 9797" Enter
+Sleep 1.2s
+Show
+Sleep 3.3s
 Down Sleep 600ms
 Down Sleep 600ms
 Down Sleep 1.2s

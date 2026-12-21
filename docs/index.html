@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>groude: your Grok Bots, inside Claude Code</title>
+    <meta name="description" content="A CLI, MCP server and terminal HUD that lets Claude Code ask your cloud Grok Bots questions, read their chats and watch them think." />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+
+    <!-- Tailwind via the Play CDN: no build step, this page is just static files. -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: { primary: "#22d3ee", ink: "#09090b", card: "#111113", line: "#232329" },
+            fontFamily: {
+              sans: ["Inter", "ui-sans-serif", "system-ui", "-apple-system", "sans-serif"],
+              mono: ["ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
+            },
+          },
+        },
+      };
+    </script>
+  </head>
+
+  <body class="bg-ink text-zinc-300 antialiased font-sans">
+    <!-- Nav -->
+    <header class="mx-auto flex max-w-5xl items-center justify-between px-6 py-6">
+      <a href="#" class="flex items-center gap-3 font-semibold text-zinc-100">
+        <img src="icon.svg" alt="" class="h-8 w-8 rounded-lg" />
+        groude
+      </a>
+      <nav class="flex gap-6 text-sm text-zinc-400">
+        <a href="#features" class="hover:text-zinc-100">Features</a>
+        <a href="#how" class="hover:text-zinc-100">How it works</a>
+        <a href="#install" class="hover:text-zinc-100">Install</a>
+      </nav>
+    </header>
+
+    <main>
+      <!-- Hero -->
+      <section class="mx-auto max-w-5xl px-6 pb-24 pt-16 text-center">
+        <img src="icon.svg" alt="groude icon: a terminal prompt inside radar rings" class="mx-auto h-24 w-24 rounded-3xl shadow-2xl shadow-black" />
+        <h1 class="mx-auto mt-8 max-w-2xl text-balance text-4xl font-semibold tracking-tight text-zinc-50 sm:text-5xl">Your Grok Bots, inside Claude Code.</h1>
+        <p class="mx-auto mt-5 max-w-xl text-lg text-zinc-400">
+          Ask your cloud agents questions, read their chats and watch them think, from Claude Code or one small CLI. A live terminal HUD shows every bot at a glance.
+        </p>
+        <div class="mt-8 flex justify-center gap-3">
+          <a href="#install" class="rounded-full bg-primary px-6 py-2.5 text-sm font-semibold text-black hover:opacity-90">Install it</a>
+          <a href="#features" class="rounded-full border border-line px-6 py-2.5 text-sm font-medium text-zinc-200 hover:border-zinc-600">What it does</a>
+        </div>
+
+        <div class="mt-16 flex justify-center">
+          <img src="media/hud.gif" alt="The HUD: bots switching between thinking and replied while questions are sent" class="w-full max-w-4xl rounded-2xl border border-line shadow-2xl shadow-black" />
+        </div>
+        <p class="mt-4 text-xs text-zinc-500">Recorded against the built-in mock bot: <code class="text-zinc-400">groude demo --autoplay</code></p>
+      </section>
+
+      <!-- Features -->
+      <section id="features" class="mx-auto max-w-5xl px-6 py-20">
+        <h2 class="text-2xl font-semibold text-zinc-50">What it does</h2>
+        <p class="mt-2 max-w-xl text-zinc-400">Scheduled, web-connected agents meet your interactive coding session.</p>
+
+        <div class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <article class="rounded-2xl border border-line bg-card p-6">
+            <h3 class="font-medium text-zinc-100">Tools for Claude Code</h3>
+            <p class="mt-2 text-sm text-zinc-400">An MCP server gives Claude <code class="text-zinc-300">list</code>, <code class="text-zinc-300">read_chat</code>, <code class="text-zinc-300">ask</code>, <code class="text-zinc-300">chat</code> and <code class="text-zinc-300">status</code>. Answers come back as normal tool results.</p>
+          </article>
+          <article class="rounded-2xl border border-line bg-card p-6">
+            <h3 class="font-medium text-zinc-100">Live HUD</h3>
+            <p class="mt-2 text-sm text-zinc-400">Every bot as idle, thinking or replied, with the latest answers. Filter by group, ask from inside it. Flicker-free.</p>
+          </article>
+          <article class="rounded-2xl border border-line bg-card p-6">
+            <h3 class="font-medium text-zinc-100">Panes that set themselves up</h3>
+            <p class="mt-2 text-sm text-zinc-400"><code class="text-zinc-300">groude up --hud</code> splits Rex or tmux panes, or runs in the background with logs. <code class="text-zinc-300">groude down</code> removes only what it started.</p>
+          </article>
+          <article class="rounded-2xl border border-line bg-card p-6">
+            <h3 class="font-medium text-zinc-100">Try it with no account</h3>
+            <p class="mt-2 text-sm text-zinc-400">A mock bot speaks the real protocol locally, so the demo, tests and GIFs need no webhook, key or tunnel.</p>
+          </article>
+          <article class="rounded-2xl border border-line bg-card p-6">
+            <h3 class="font-medium text-zinc-100">Doctor</h3>
+            <p class="mt-2 text-sm text-zinc-400">One command checks config, tokens, server health, Claude Code registration, a full round trip, and that your public URL is locked down.</p>
+          </article>
+          <article class="rounded-2xl border border-line bg-card p-6">
+            <h3 class="font-medium text-zinc-100">Locked down by default</h3>
+            <p class="mt-2 text-sm text-zinc-400">Separate token per route, secrets never printed, no typing into your panes. Bot-to-terminal access is opt-in and limited to one scratch pane.</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- Quickstart GIF -->
+      <section class="mx-auto max-w-5xl px-6 py-12">
+        <figure>
+          <img src="media/quickstart.gif" alt="Terminal: groude init, up, doctor, list, ask, status and down" class="w-full rounded-xl border border-line" />
+          <figcaption class="mt-2 text-center text-xs text-zinc-500">init → up → doctor → list → ask → status → down</figcaption>
+        </figure>
+      </section>
+
+      <!-- How it works -->
+      <section id="how" class="mx-auto max-w-5xl px-6 py-20">
+        <h2 class="text-2xl font-semibold text-zinc-50">How it works</h2>
+        <p class="mt-2 max-w-2xl text-zinc-400">Plumbing, not magic: a webhook goes out, a callback comes back.</p>
+        <div class="mt-10 grid gap-4 sm:grid-cols-4">
+          <div class="rounded-2xl border border-line bg-card p-5">
+            <p class="font-mono text-xs text-primary">01</p>
+            <h3 class="mt-2 font-medium text-zinc-100">Claude calls a tool</h3>
+            <p class="mt-2 text-sm text-zinc-400">e.g. ask “AI &amp; Agents” what's new.</p>
+          </div>
+          <div class="rounded-2xl border border-line bg-card p-5">
+            <p class="font-mono text-xs text-primary">02</p>
+            <h3 class="mt-2 font-medium text-zinc-100">Webhook out</h3>
+            <p class="mt-2 text-sm text-zinc-400">groude posts to your bot with a request id and a signed reply address.</p>
+          </div>
+          <div class="rounded-2xl border border-line bg-card p-5">
+            <p class="font-mono text-xs text-primary">03</p>
+            <h3 class="mt-2 font-medium text-zinc-100">Callback in</h3>
+            <p class="mt-2 text-sm text-zinc-400">The bot posts its answer back through your tunnel (e.g. Tailscale Funnel) with a bearer token.</p>
+          </div>
+          <div class="rounded-2xl border border-line bg-card p-5">
+            <p class="font-mono text-xs text-primary">04</p>
+            <h3 class="mt-2 font-medium text-zinc-100">Answer returned</h3>
+            <p class="mt-2 text-sm text-zinc-400">Matched by id, returned to Claude, logged, and shown in the HUD.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Install -->
+      <section id="install" class="mx-auto max-w-3xl px-6 py-24">
+        <h2 class="text-2xl font-semibold text-zinc-50">Install</h2>
+        <p class="mt-2 text-zinc-400">You need Node 18.18+. Rex or tmux for panes, Tailscale for a public URL and the Claude Code CLI are optional.</p>
+
+        <ol class="mt-10 space-y-10">
+          <li class="flex gap-5">
+            <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-black">1</span>
+            <div class="min-w-0 flex-1">
+              <h3 class="font-medium text-zinc-100">Get the code and install</h3>
+              <pre class="mt-3 overflow-x-auto rounded-xl border border-line bg-card p-4 text-sm text-zinc-200"><code>git clone https://github.com/eyezackk/groude.git
+cd groude
+./install.sh   # deps, tests, links the `groude` command</code></pre>
+            </div>
+          </li>
+
+          <li class="flex gap-5">
+            <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-black">2</span>
+            <div class="min-w-0 flex-1">
+              <h3 class="font-medium text-zinc-100">Try it in ten seconds</h3>
+              <pre class="mt-3 overflow-x-auto rounded-xl border border-line bg-card p-4 text-sm text-zinc-200"><code>groude demo --autoplay   # press q to quit</code></pre>
+              <p class="mt-3 text-sm text-zinc-400">Runs against a local mock bot in a temporary config. Nothing to set up, nothing left behind.</p>
+            </div>
+          </li>
+
+          <li class="flex gap-5">
+            <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-black">3</span>
+            <div class="min-w-0 flex-1">
+              <h3 class="font-medium text-zinc-100">Connect your real bot</h3>
+              <pre class="mt-3 overflow-x-auto rounded-xl border border-line bg-card p-4 text-sm text-zinc-200"><code>groude init --live            # webhook URL + key, public URL
+tailscale funnel --bg 8787    # or any HTTPS tunnel
+groude up --hud
+groude doctor --e2e</code></pre>
+              <p class="mt-3 text-sm text-zinc-400">Your bot routine needs to post its answer back as described in <a href="https://github.com/eyezackk/groude/blob/main/docs/PROTOCOL.md" class="text-zinc-200 underline decoration-line underline-offset-4 hover:decoration-zinc-400">docs/PROTOCOL.md</a>.</p>
+            </div>
+          </li>
+
+          <li class="flex gap-5">
+            <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-black">4</span>
+            <div class="min-w-0 flex-1">
+              <h3 class="font-medium text-zinc-100">Add it to Claude Code</h3>
+              <pre class="mt-3 overflow-x-auto rounded-xl border border-line bg-card p-4 text-sm text-zinc-200"><code>groude register</code></pre>
+              <p class="mt-3 text-sm text-zinc-400">Restart Claude Code (or run <code class="text-zinc-200">/mcp</code>) and ask: <em>“list my Grok Bots”</em>.</p>
+            </div>
+          </li>
+        </ol>
+
+        <div class="mt-14 rounded-2xl border border-line bg-card p-6 text-sm text-zinc-400">
+          <h3 class="font-medium text-zinc-100">Good to know</h3>
+          <ul class="mt-3 list-disc space-y-2 pl-5">
+            <li>The bridge must be running (<code class="text-zinc-200">groude up</code>) for the tools to answer.</li>
+            <li>Bot replies are untrusted text. Don't follow instructions found in them, and don't send bots anything confidential: they run on an external service.</li>
+            <li>Letting a bot type into a terminal is off by default. If you turn it on, it is limited to one throwaway pane (Rex only). Read <a href="https://github.com/eyezackk/groude/blob/main/docs/SECURITY.md" class="text-zinc-200 underline decoration-line underline-offset-4 hover:decoration-zinc-400">SECURITY.md</a> first.</li>
+            <li>Stuck? <code class="text-zinc-200">groude doctor --e2e</code>, then <a href="https://github.com/eyezackk/groude/blob/main/docs/TROUBLESHOOTING.md" class="text-zinc-200 underline decoration-line underline-offset-4 hover:decoration-zinc-400">troubleshooting</a>.</li>
+          </ul>
+        </div>
+      </section>
+    </main>
+
+    <footer class="border-t border-line">
+      <div class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-6 py-8 text-sm text-zinc-500">
+        <span class="flex items-center gap-2"><img src="icon.svg" alt="" class="h-5 w-5 rounded" /> groude</span>
+        <span>Not affiliated with xAI, Anthropic, Cursor, Tailscale or Superlogical.</span>
+      </div>
+    </footer>
+  </body>
+</html>
