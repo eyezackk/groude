@@ -57,3 +57,14 @@ test("commands without config explain what to do", () => {
   assert.match(r.stderr, /groude init/);
   fs.rmSync(home, { recursive: true, force: true });
 });
+
+test("init --live does not print the webhook key or the webhook URL's secret path", () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "groude-cli-"));
+  const url = "https://hooks.example.com/automations/webhook/0123456789abcdef-secret-id";
+  const r = run(["init", "--live", "--yes", "--webhook-url", url, "--public-url", "https://x.example"], { GROUDE_HOME: home, GROKBOT_WEBHOOK_KEY: "k".repeat(40) });
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(!r.stdout.includes("0123456789abcdef-secret-id"), "webhook path leaked");
+  assert.ok(!r.stdout.includes("k".repeat(40)), "webhook key leaked");
+  assert.match(r.stdout, /hooks\.example\.com/);
+  fs.rmSync(home, { recursive: true, force: true });
+});

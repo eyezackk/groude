@@ -122,6 +122,16 @@ const port = () => Number(process.env.PORT || 8787);
 const localUrl = () => `http://127.0.0.1:${port()}`;
 const token = () => crypto.randomBytes(24).toString("hex");
 const mask = (v) => (v ? `${"•".repeat(6)}${String(v).slice(-4)}` : dim("(unset)"));
+// Webhook URLs often carry an unguessable id that acts like a credential: show host + last 4 only.
+const maskUrl = (v) => {
+  try {
+    const u = new URL(v);
+    if (u.hostname === "127.0.0.1" || u.hostname === "localhost") return v;
+    return `${u.protocol}//${u.host}/…${"•".repeat(4)}${String(v).slice(-4)}`;
+  } catch {
+    return mask(v);
+  }
+};
 
 // ---------- args ----------
 function parseArgs(argv) {
@@ -336,7 +346,7 @@ async function cmdInit({ flags }) {
   ok(`wrote ${envFile()} ${dim("(chmod 600)")}`);
   for (const k of ENV_ORDER) {
     if (!(k in cfg)) continue;
-    console.log(`  ${dim(k.padEnd(20))} ${SECRET_KEYS.has(k) ? mask(cfg[k]) : cfg[k]}`);
+    console.log(`  ${dim(k.padEnd(20))} ${SECRET_KEYS.has(k) ? mask(cfg[k]) : k === "GROKBOT_WEBHOOK_URL" ? maskUrl(cfg[k]) : cfg[k]}`);
   }
   console.log();
   if (mode === "live") {
