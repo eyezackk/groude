@@ -12,7 +12,7 @@ their chats and watch them think, from Claude Code or the `groude` CLI, with a l
 ## Try it in 10 seconds (no account, no tunnel)
 
 ```bash
-git clone <this repo> groude && cd groude
+git clone https://github.com/eyezackk/groude.git && cd groude
 npm ci
 node bin/groude.mjs demo --autoplay      # live HUD against a local mock bot; press q to quit
 ```
@@ -26,7 +26,7 @@ node bin/groude.mjs demo --autoplay      # live HUD against a local mock bot; pr
 ./install.sh            # checks Node, installs deps, links the `groude` command, runs the tests
 ```
 
-Or by hand: `npm ci && npm link`. Requires **Node 18.18+**. Optional: [Rex](https://superlogical.com/rex)
+Or by hand: `npm ci && npm link` (if `npm link` needs root on your system, use `alias groude="node $PWD/bin/groude.mjs"` instead). Requires **Node 18.18+**. Optional: [Rex](https://superlogical.com/rex)
 or tmux for panes, `tailscale` for a public URL, the `claude` CLI to use the tools from Claude Code.
 
 ## Quick start
@@ -66,13 +66,13 @@ Calls wait for the bot's callback (default 60 s, `GROKBOT_TIMEOUT_MS`) and retur
 
 ```mermaid
 flowchart LR
-  C[Claude Code / groude CLI] -- MCP tool call --> S[groude server :8787]
-  S -- POST webhook: request_id, reply_url, reply_bearer --> G[Grok Bot routine in the cloud]
-  G -- POST /reply, Bearer token --> F[Public HTTPS tunnel e.g. Tailscale Funnel]
+  C["Claude Code or groude CLI"] -->|"MCP tool call"| S["groude server (port 8787)"]
+  S -->|"POST webhook: request_id, reply_url, reply_bearer"| G["Grok Bot routine (cloud)"]
+  G -->|"POST /reply + Bearer token"| F["Public HTTPS tunnel, e.g. Tailscale Funnel"]
   F --> S
-  S -- tool result --> C
-  S -. inbox.jsonl .-> J[(log)]
-  H[HUD] -- GET /status --> S
+  S -->|"tool result"| C
+  S -.->|"append"| J[("inbox.jsonl")]
+  H["HUD"] -->|"GET /status"| S
 ```
 
 Your bot's side of the contract is in [docs/PROTOCOL.md](docs/PROTOCOL.md). In mock mode the
