@@ -33,12 +33,18 @@ const MAX_BODY_BYTES = 2 * 1024 * 1024; // 2 MB
 // (array of { name, group, icon, color, role }); unknown bots are still tracked ad hoc.
 const EXAMPLE_BOTS = [
   { name: "Grok Bot", group: "Primary", icon: "◉", color: "#22d3ee", role: "Primary router & assistant" },
-  { name: "Example Scout", group: "Scouts", icon: "◈", color: "#38bdf8", role: "Daily scout (rename me)" },
-  { name: "Example Desk", group: "Desk", icon: "❖", color: "#a78bfa", role: "Analyst bot (rename me)" },
+  { name: "Morning Brief", group: "Daily", icon: "☀", color: "#f59e0b", role: "Daily markets & tech brief" },
+  { name: "AI & Agents Scout", group: "Scouts", icon: "◈", color: "#34d399", role: "New AI tools & coding agents" },
+  { name: "Dev Tools Scout", group: "Scouts", icon: "⌘", color: "#818cf8", role: "CLIs, TUIs & local-first apps" },
+  { name: "Macro Desk", group: "Desk", icon: "◆", color: "#eab308", role: "Rates, FX & central banks" },
+  { name: "Risk Desk", group: "Desk", icon: "△", color: "#f87171", role: "Drawdown & exposure checks" },
+  { name: "Screener", group: "Desk", icon: "◇", color: "#38bdf8", role: "Catalyst & factor screens" },
+  { name: "Ideas: Wildcard", group: "Ideas", icon: "▹", color: "#f472b6", role: "Unconstrained ideas" },
 ];
 function loadBotRegistry() {
   try {
-    const raw = readFileSync(new URL("./bots.json", import.meta.url), "utf8");
+    const file = process.env.GROUDE_BOTS || new URL("./bots.json", import.meta.url);
+    const raw = readFileSync(file, "utf8");
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed) && parsed.length) return parsed;
   } catch {}
@@ -148,11 +154,11 @@ export function createBridgeServer(overrides = {}) {
     claudeMcpToken: (overrides.claudeMcpToken ?? process.env.CLAUDE_MCP_TOKEN ?? "").trim(),
     rexPublicUrl: (overrides.rexPublicUrl ?? process.env.REX_PUBLIC_URL ?? "").trim(),
     rexReplyUrl: (overrides.rexReplyUrl ?? process.env.REX_REPLY_URL ?? "").trim(),
-    defaultPane: (overrides.defaultPane ?? process.env.REX_PANE ?? "claude").trim(),
+    defaultPane: (overrides.defaultPane ?? process.env.REX_PANE ?? "").trim(),
     rexAllowRun: (overrides.rexAllowRun ?? process.env.REX_ALLOW_RUN ?? "0") === "1" || overrides.rexAllowRun === true,
     rexBin: (overrides.rexBin ?? process.env.REX_BIN ?? "rex").trim(),
     inboxPath: overrides.inboxPath ?? process.env.REX_INBOX_PATH ?? path.join(os.homedir(), ".rex-grokbot-inbox.jsonl"),
-    enableAsyncPaneInject: overrides.enableAsyncPaneInject ?? (process.env.REX_ASYNC_INJECT !== "0"),
+    enableAsyncPaneInject: overrides.enableAsyncPaneInject ?? (process.env.REX_ASYNC_INJECT === "1"), // opt-in
   };
 
   const startedAtMs = Date.now();

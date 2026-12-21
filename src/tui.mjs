@@ -20,7 +20,12 @@ import path from "node:path";
 import { BOT_REGISTRY } from "./server.mjs";
 
 const SPINNER = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
-const FILTERS = ["All", "Daily", "Desk", "Active"];
+// Filters are derived from the bot groups: All · <each group> · Active
+function getFilters(bots) {
+  const groups = [];
+  for (const b of bots || []) if (b.group && !groups.includes(b.group)) groups.push(b.group);
+  return ["All", ...groups, "Active"];
+}
 
 const PALETTE = {
   bg: "#09090b",
@@ -171,7 +176,7 @@ function parseArgs(argv) {
     url: "",
     cols: 0,
     rows: 0,
-    inboxPath: process.env.REX_INBOX_PATH || path.join(os.homedir(), ".rex-grokbot-inbox.jsonl"),
+    inboxPath: process.env.REX_INBOX_PATH || path.join(os.homedir(), ".config", "groude", "inbox.jsonl"),
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -215,18 +220,12 @@ async function readLocalInbox(inboxPath, limit = 25) {
 }
 
 function filterBots(bots, filterName) {
-  if (filterName === "All") return bots;
-  if (filterName === "Daily") {
-    return bots.filter((b) => b.group === "Primary" || b.group === "Daily Curators" || b.group === "X Scouts");
-  }
-  if (filterName === "Desk") {
-    return bots.filter((b) => b.group === "Paper Desk" || b.group === "Dev Ideas");
-  }
+  if (!filterName || filterName === "All") return bots;
   if (filterName === "Active") {
     const active = bots.filter((b) => b.status === "thinking" || b.status === "replied" || b.status === "error" || (b.reply_count || 0) > 0);
     return active.length > 0 ? active : bots.slice(0, 1);
   }
-  return bots;
+  return bots.filter((b) => b.group === filterName);
 }
 
 export function renderFrame(state, { cols = 100, rows = 30 } = {}) {
@@ -244,6 +243,8 @@ export function renderFrame(state, { cols = 100, rows = 30 } = {}) {
   const textFg = fg(PALETTE.text);
   const brightFg = fg(PALETTE.bright);
 
+  const FILTERS = getFilters(state.bots);
+  if (state.filterIdx >= FILTERS.length) state.filterIdx = 0;
   const visibleBots = filterBots(state.bots, FILTERS[state.filterIdx]);
   if (state.selectedIdx >= visibleBots.length) {
     state.selectedIdx = Math.max(0, visibleBots.length - 1);
@@ -264,8 +265,8 @@ export function renderFrame(state, { cols = 100, rows = 30 } = {}) {
   const thinkPart = thinkingCount > 0
     ? `${fg(PALETTE.amber)}${BOLD}${spin} ${thinkingCount} thinking${RESET}`
     : `${mutedFg}· ready${RESET}`;
-  const funnelPart = state.publicUrl
-    ? `${fg(PALETTE.emerald)}● FUNNEL${RESET}`
+  const funnelPart = state.publicUrl && state.publicUrl.startsWith("https://")
+    ? `${fg(PALETTE.emerald)}● PUBLIC${RESET}`
     : `${mutedFg}○ LOCAL${RESET}`;
 
   const leftHeader = `${titlePart}  ${mutedFg}·${RESET}  ${onlinePart}  ${mutedFg}·${RESET}  ${thinkPart}`;
@@ -281,12 +282,8 @@ export function renderFrame(state, { cols = 100, rows = 30 } = {}) {
   // Build LEFT column lines
   const leftLines = [];
   // Filter tabs row
-  const tabStr = FILTERS.map((f, idx) => {
-    if (idx === state.filterIdx) {
-      return `${bg(PALETTE.selectedBg)}${brightFg}${BOLD} ${f} ${RESET}`;
-    }
-    return `${mutedFg} ${f} ${RESET}`;
-  }).join(`${mutedFg}·${RESET}`);
+  // Compact filter selector (scales to any number of groups)
+  const tabStr = `${mutedFg}◂${RESET}${bg(PALETTE.selectedBg)}${brightFg}${BOLD} ${truncPlain(FILTERS[state.filterIdx], leftInner - 14)} ${RESET}${mutedFg}▸ ${state.filterIdx + 1}/${FILTERS.length}${RESET}`;
   leftLines.push(padRightVis(" " + tabStr, leftInner));
   leftLines.push(`${borderFg}${"─".repeat(leftInner)}${RESET}`);
 
@@ -622,6 +619,7 @@ async function run() {
       return;
     }
 
+    const FILTERS = getFilters(state.bots);
     const visibleBots = filterBots(state.bots, FILTERS[state.filterIdx]);
     const selectedBot = visibleBots[state.selectedIdx] || state.bots[0];
 
