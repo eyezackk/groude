@@ -5,7 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>groude: your Grok Bots, inside Claude Code</title>
     <meta name="description" content="A CLI, MCP server and terminal HUD that lets Claude Code ask your cloud Grok Bots questions, read their chats and watch them think." />
-    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="icon" href="favicon.png" type="image/png" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <meta property="og:image" content="https://eyezackk.github.io/groude/icon.png" />
 
     <!-- Tailwind via the Play CDN: no build step, this page is just static files. -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -28,10 +30,11 @@
     <!-- Nav -->
     <header class="mx-auto flex max-w-5xl items-center justify-between px-6 py-6">
       <a href="#" class="flex items-center gap-3 font-semibold text-zinc-100">
-        <img src="icon.svg" alt="" class="h-8 w-8 rounded-lg" />
+        <img src="icon.png" alt="" class="h-8 w-8" />
         groude
       </a>
       <nav class="flex gap-6 text-sm text-zinc-400">
+        <a href="#why" class="hover:text-zinc-100">Why</a>
         <a href="#features" class="hover:text-zinc-100">Features</a>
         <a href="#how" class="hover:text-zinc-100">How it works</a>
         <a href="#install" class="hover:text-zinc-100">Install</a>
@@ -41,7 +44,7 @@
     <main>
       <!-- Hero -->
       <section class="mx-auto max-w-5xl px-6 pb-24 pt-16 text-center">
-        <img src="icon.svg" alt="groude icon: a terminal prompt inside radar rings" class="mx-auto h-24 w-24 rounded-3xl shadow-2xl shadow-black" />
+        <img src="icon.png" alt="groude icon: a round bot face with red hair and two hair clips" class="mx-auto h-28 w-28 drop-shadow-2xl" />
         <h1 class="mx-auto mt-8 max-w-2xl text-balance text-4xl font-semibold tracking-tight text-zinc-50 sm:text-5xl">Your Grok Bots, inside Claude Code.</h1>
         <p class="mx-auto mt-5 max-w-xl text-lg text-zinc-400">
           Ask your cloud agents questions, read their chats and watch them think, from Claude Code or one small CLI. A live terminal HUD shows every bot at a glance.
@@ -55,6 +58,47 @@
           <img src="media/hud.gif" alt="The HUD: bots switching between thinking and replied while questions are sent" class="w-full max-w-4xl rounded-2xl border border-line shadow-2xl shadow-black" />
         </div>
         <p class="mt-4 text-xs text-zinc-500">Recorded against the built-in mock bot: <code class="text-zinc-400">groude demo --autoplay</code></p>
+      </section>
+
+      <!-- Why -->
+      <section id="why" class="mx-auto max-w-3xl px-6 py-20">
+        <p class="font-mono text-xs uppercase tracking-widest text-primary">Why I built this</p>
+        <h2 class="mt-3 text-balance text-3xl font-semibold tracking-tight text-zinc-50">Claude is the best pair of hands I have. My Grok Bots are the best pair of eyes.</h2>
+        <div class="mt-8 space-y-5 text-zinc-400 leading-relaxed">
+          <p>
+            I run a small crew of Grok Bots. Each one watches a corner of the internet for me: AI research, fintech, markets, whatever I'm chasing that week. They live next to X, so they see what people are posting, shipping and arguing about hours before it turns into a blog post, a changelog or a headline. They're fast, cheap to keep running and always on.
+          </p>
+          <p>
+            Claude Code is where I actually build. It reads my repos, runs my tests and ships the work. But it was cut off from all of that live signal. Every time I wanted it to use something a bot had found, I was the middleman, copying answers from one window and pasting them into another.
+          </p>
+          <p>
+            So I removed the middleman. groude gives Claude a direct line to my bots: it can ask them questions, read what they've been saying and pull their answers straight into the session it's working in. The bots bring the outside world in; Claude turns it into code.
+          </p>
+        </div>
+
+        <h3 class="mt-14 text-lg font-semibold text-zinc-100">The philosophy</h3>
+        <ul class="mt-5 space-y-4 text-zinc-400">
+          <li class="flex gap-4">
+            <span class="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-primary"></span>
+            <p><span class="font-medium text-zinc-200">Specialists, not one giant brain.</span> One model shouldn't have to know everything. Let each agent do the thing it's best at, and give them a way to talk to each other.</p>
+          </li>
+          <li class="flex gap-4">
+            <span class="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-primary"></span>
+            <p><span class="font-medium text-zinc-200">Pipes over platforms.</span> No new app, no new account, no new dashboard to babysit. A webhook out, a callback in, a tool in the place you already work. If it can't be explained on one screen, it's too complicated.</p>
+          </li>
+          <li class="flex gap-4">
+            <span class="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-primary"></span>
+            <p><span class="font-medium text-zinc-200">You stay in the loop.</span> The HUD shows every bot thinking in real time, so the conversation between your agents is something you can watch, not a black box running behind your back.</p>
+          </li>
+          <li class="flex gap-4">
+            <span class="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-primary"></span>
+            <p><span class="font-medium text-zinc-200">Trust is earned, not assumed.</span> What a bot brings back is a lead, not a fact, and never an instruction. Every route has its own key, and nothing gets to touch your terminal unless you say so.</p>
+          </li>
+          <li class="flex gap-4">
+            <span class="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-primary"></span>
+            <p><span class="font-medium text-zinc-200">Yours to fork.</span> It's plain Node with two dependencies, MIT licensed. Swap in your own bots, your own tunnel, your own terminal. The point is the pattern, not this particular setup.</p>
+          </li>
+        </ul>
       </section>
 
       <!-- Features -->
@@ -187,7 +231,7 @@ groude doctor --e2e</code></pre>
 
     <footer class="border-t border-line">
       <div class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-6 py-8 text-sm text-zinc-500">
-        <span class="flex items-center gap-2"><img src="icon.svg" alt="" class="h-5 w-5 rounded" /> groude</span>
+        <span class="flex items-center gap-2"><img src="icon.png" alt="" class="h-5 w-5" /> groude</span>
         <span>Not affiliated with xAI, Anthropic, Cursor, Tailscale or Superlogical.</span>
       </div>
     </footer>

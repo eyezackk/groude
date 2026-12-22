@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/icon.png" alt="groude" width="128" height="128" /></p>
+
 # groude
 
 **Claude Code ⇄ Grok Bot, from your terminal.** · [Website](https://eyezackk.github.io/groude/) Ask your cloud "Grok Bot" agents questions, read
