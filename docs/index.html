@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="scroll-smooth">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,233 +7,1186 @@
     <meta name="description" content="A CLI, MCP server and terminal HUD that lets Claude Code ask your cloud Grok Bots questions, read their chats and watch them think." />
     <link rel="icon" href="favicon.png" type="image/png" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:wght@400;500&family=Mrs+Saint+Delafield&display=swap" rel="stylesheet" />
     <meta property="og:image" content="https://eyezackk.github.io/groude/icon.png" />
+    <style>
+      :root {
+        /* Canvas and ink, after the Water Lilies: cream ground, blue-violet darks instead of black. */
+        --bg: #f4eee3;
+        --panel: #ebe3d4;
+        --line: rgba(31, 42, 52, .14);
+        --fg: #1f2a34;
+        --muted: #56616a;
+        --faint: #8e928d;
+        --accent: #cf5236;          /* poppy (and the icon's hair) */
+        --blush: #8f8bc4;           /* water-lily violet */
+        --sage: #8fae8b;
+        --water: #7fa3bd;
+        --term: #181c22;
+        --term-fg: #ebe5d9;
+        --term-line: #2c323a;
+        --ease: cubic-bezier(.2, .7, .1, 1);
+        --serif: "Cormorant Garamond", "Cormorant", Garamond, "Times New Roman", serif;
+        --sans: "Jost", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+        --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
+      }
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      html { scroll-behavior: smooth; }
+      body {
+        position: relative;
+        background-color: var(--bg);
+        background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .12 0 0 0 0 .16 0 0 0 0 .2 0 0 0 .07 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+        color: var(--muted);
+        font: 400 17px/1.7 var(--sans);
+        -webkit-font-smoothing: antialiased;
+        overflow-x: hidden;
+        counter-reset: plate;
+      }
+      a { color: inherit; text-decoration: none; }
+      code, pre { font-family: var(--mono); }
+      .wrap { width: min(1120px, 100% - 56px); margin-inline: auto; }
+      .narrow { width: min(700px, 100% - 56px); margin-inline: auto; }
 
-    <!-- Tailwind via the Play CDN: no build step, this page is just static files. -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-      tailwind.config = {
-        theme: {
-          extend: {
-            colors: { primary: "#22d3ee", ink: "#09090b", card: "#111113", line: "#232329" },
-            fontFamily: {
-              sans: ["Inter", "ui-sans-serif", "system-ui", "-apple-system", "sans-serif"],
-              mono: ["ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
-            },
-          },
-        },
-      };
-    </script>
+      /* Painted grounds */
+      .pond { position: absolute; top: 0; left: 0; right: 0; height: min(1050px, 118vh); z-index: -1; pointer-events: none;
+        -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 52%, transparent 100%); mask-image: linear-gradient(to bottom, #000 0%, #000 52%, transparent 100%); }
+      .pond canvas, .sunrise canvas { width: 100%; height: 100%; display: block; }
+      .sunrise { height: 260px; -webkit-mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 75%, transparent); mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 75%, transparent); }
+
+      /* Nav */
+      nav {
+        position: sticky; top: 0; z-index: 10;
+        backdrop-filter: blur(10px) saturate(1.1); -webkit-backdrop-filter: blur(10px) saturate(1.1);
+        background: rgba(244, 238, 227, .55);
+        border-bottom: 1px solid transparent;
+        transition: border-color .4s, background .4s;
+      }
+      nav.scrolled { border-bottom-color: var(--line); background: rgba(244, 238, 227, .82); }
+      nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 68px; }
+      .brand { display: flex; align-items: center; gap: 10px; color: var(--fg); font: italic 500 25px/1 var(--serif); }
+      .brand img { width: 30px; height: 30px; }
+      nav ul { display: flex; gap: 30px; list-style: none; font-size: 15px; color: var(--muted); }
+      nav ul a { transition: color .2s; }
+      nav ul a:hover { color: var(--accent); }
+
+      /* Type */
+      .eyebrow { font: italic 400 19px/1.2 var(--serif); color: var(--faint); letter-spacing: .01em; }
+      .eyebrow::before { counter-increment: plate; content: "Pl. " counter(plate, lower-roman) ".\2003"; color: var(--fg); font: normal 500 19px var(--serif); font-variant: small-caps; letter-spacing: .08em; white-space: pre; }
+      h1, h2 { color: var(--fg); font-family: var(--serif); font-weight: 500; letter-spacing: -.012em; line-height: .98; text-wrap: balance; }
+      h1 { font-size: clamp(54px, 8.6vw, 112px); }
+      h2 { font-size: clamp(40px, 5.6vw, 68px); }
+      h3 { color: var(--fg); font: 600 23px/1.2 var(--serif); letter-spacing: 0; }
+      .lead { font-size: clamp(18px, 1.9vw, 20px); color: var(--muted); text-wrap: pretty; }
+      em.hl { font-style: normal; color: inherit; padding: 0 .04em; background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 24' preserveAspectRatio='none'><filter id='r' x='-5%' y='-40%' width='110%' height='180%'><feTurbulence type='fractalNoise' baseFrequency='.8 .25' numOctaves='2' seed='4'/><feDisplacementMap in='SourceGraphic' scale='6'/></filter><path d='M5 14 C 55 8, 120 12, 195 7' stroke='%23cf5236' stroke-width='12' stroke-linecap='round' fill='none' opacity='.8' filter='url(%23r)'/><path d='M14 18 C 70 14, 130 17, 188 12' stroke='%23e8836a' stroke-width='5' stroke-linecap='round' fill='none' opacity='.55' filter='url(%23r)'/></svg>") no-repeat 0 100% / 0% .3em; padding-bottom: .08em;
+        transition: background-size 1.2s var(--ease) .7s; }
+      .in em.hl { background-size: 100% .3em; }
+      .signature { position: absolute; right: 2%; bottom: 40px; font: 400 54px/1 "Mrs Saint Delafield", "Snell Roundhand", cursive; color: var(--accent); transform: rotate(-5deg); white-space: nowrap; pointer-events: none;
+        clip-path: inset(0 100% 0 0); animation: sign 2.2s var(--ease) 1.6s forwards; }
+      @keyframes sign { to { clip-path: inset(0 -10% 0 0); } }
+      section { padding: 150px 0; }
+
+      /* Word reveal */
+      .w { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: .14em; margin-bottom: -.14em; }
+      .wi { display: inline-block; transform: translateY(108%) rotate(3deg); transform-origin: left bottom; transition: transform 1.15s var(--ease); transition-delay: calc(var(--i) * 60ms + var(--d, 0ms)); }
+      .in .wi { transform: none; }
+
+      /* Block reveal: soft focus, like stepping back from the canvas */
+      [data-reveal] { opacity: 0; transform: translateY(18px); filter: blur(8px); transition: opacity 1.2s var(--ease), transform 1.2s var(--ease), filter 1.4s var(--ease); transition-delay: var(--d, 0ms); }
+      [data-reveal].in { opacity: 1; transform: none; filter: none; }
+
+      /* Hero */
+      .hero { position: relative; display: grid; grid-template-columns: 1.35fr 1fr; align-items: center; column-gap: 56px; padding: 110px 0 120px; min-height: calc(100vh - 68px); }
+      .hero-copy { grid-column: 1; min-width: 0; }
+      .hero-icon { grid-column: 2; grid-row: 1; justify-self: center; width: min(340px, 100%); height: auto; padding: 46px;
+        background: radial-gradient(closest-side, rgba(244,238,227,.92) 50%, rgba(244,238,227,.55) 72%, transparent 100%);
+        animation: pop 1.4s var(--ease) both, bob 7s ease-in-out 1.4s infinite; filter: drop-shadow(0 30px 40px rgba(31,42,52,.18)); }
+      @keyframes pop { from { opacity: 0; transform: scale(.8) rotate(-6deg); filter: blur(10px); } }
+      @keyframes bob { 50% { transform: translateY(-10px) rotate(1.5deg); } }
+      .hero .lead { max-width: 520px; margin-top: 30px; }
+      .cta { display: flex; align-items: center; gap: 26px; margin-top: 40px; flex-wrap: wrap; }
+      .btn { display: inline-flex; align-items: center; gap: 8px; transition: transform .3s var(--ease), background .3s, color .3s; }
+      .btn.primary { height: 50px; padding: 0 26px; border-radius: 999px; background: var(--fg); color: var(--bg); font-size: 15px; font-weight: 500; letter-spacing: .02em; }
+      .btn.primary:hover { background: var(--accent); transform: translateY(-2px); }
+      .btn.ghost { font: italic 400 22px var(--serif); color: var(--fg); border-bottom: 1px solid var(--line); padding-bottom: 2px; }
+      .btn.ghost::after { content: "→"; font-style: normal; font-size: 18px; transition: transform .3s var(--ease); }
+      .btn.ghost:hover { color: var(--accent); }
+      .btn.ghost:hover::after { transform: translateX(4px); }
+      .clone { display: inline-flex; align-items: center; gap: 14px; margin-top: 38px; padding: 10px 10px 10px 18px; border: 1px solid var(--line); border-radius: 10px; background: rgba(235,227,212,.75); backdrop-filter: blur(6px); font: 13px var(--mono); color: var(--fg); max-width: 100%; }
+      .clone span { color: var(--faint); user-select: none; }
+      .clone code { min-width: 0; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
+      .copy { border: 0; background: var(--fg); color: var(--bg); font: 12px var(--mono); padding: 6px 10px; border-radius: 6px; cursor: pointer; transition: background .2s; }
+      .copy:hover { background: var(--accent); }
+
+      /* Section heads: asymmetric, like a catalogue spread */
+      .head { display: grid; grid-template-columns: 1.1fr 1fr; column-gap: 64px; align-items: end; margin: 0 0 80px; }
+      .head .eyebrow { grid-column: 1 / -1; margin-bottom: 22px; }
+      .head h2 { grid-column: 1; }
+      .head .lead { grid-column: 2; padding-bottom: 8px; }
+      .pipe { width: 100%; height: auto; display: block; overflow: visible; }
+      .pipe .rail { stroke: rgba(31,42,52,.22); stroke-width: 1.5; fill: none; transition: stroke .3s; }
+      .pipe .rail.on { stroke: var(--fg); }
+      .pipe .lbl { fill: var(--faint); font: 12px var(--mono); transition: fill .35s; }
+      .pipe .lbl.on { fill: var(--accent); }
+      .pipe .t1 { fill: var(--fg); font: italic 500 24px var(--serif); }
+      .pipe .t2 { fill: var(--faint); font: italic 15px var(--serif); }
+      .pipe .cli-box { fill: var(--term); stroke: var(--term); stroke-width: 1.5; transition: stroke .35s; }
+      .pipe .cli.on .cli-box { stroke: var(--accent); }
+      .pipe .cli text { font: 12.5px var(--mono); fill: var(--term-fg); white-space: pre; }
+      .pipe .cli .title { fill: #7c8590; font-size: 11px; }
+      .pipe .cli .tool { fill: #f08a6c; }
+      .pipe .cli .dim { fill: #7c8590; }
+      .pipe .cli .ok { fill: var(--term-fg); }
+      .pipe .cursor { fill: var(--term-fg); animation: blink 1s steps(1) infinite; }
+      @keyframes blink { 50% { opacity: 0; } }
+      .pipe .mesh line { stroke: rgba(31,42,52,.18); stroke-width: 1; stroke-dasharray: 2 5; }
+      .pipe .bot .name { font: italic 500 15px var(--serif); fill: var(--fg); transition: opacity .3s; }
+      .pipe .bot .state { font: 700 13px var(--mono); }
+      .pipe .bot .glyph { font-family: var(--mono); }
+      .pipe .draw { stroke-dasharray: var(--len); stroke-dashoffset: var(--len); }
+      .pipe.in .draw { animation: draw 1.6s var(--ease) forwards; animation-delay: var(--d, 0ms); }
+      @keyframes draw { to { stroke-dashoffset: 0; } }
+      .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 32px; margin-top: 64px; list-style: none; }
+      .steps li { border-top: 1px solid var(--line); padding-top: 20px; font-size: 15.5px; transition: border-color .5s; }
+      .steps li b { display: block; font: 500 19px/1 var(--serif); font-variant: small-caps; letter-spacing: .1em; color: var(--faint); margin-bottom: 12px; transition: color .5s; }
+      .steps li strong { display: block; color: var(--fg); font: 600 21px/1.2 var(--serif); margin-bottom: 6px; }
+      .steps li.on { border-top-color: var(--accent); }
+      .steps li.on b { color: var(--fg); }
+
+      /* The HUD, hung like a picture: dark canvas, cream mat */
+      .shot { perspective: 1800px; padding: 0 16px; }
+      .window { border-radius: 4px; background: var(--term); overflow: hidden;
+        box-shadow: 0 0 0 16px var(--panel), 0 0 0 17px var(--line), 0 50px 90px -30px rgba(31,42,52,.45);
+        transform: rotateX(10deg) scale(.95); opacity: 0; transition: transform 1.6s var(--ease), opacity 1.3s var(--ease); }
+      .shot.in .window { transform: none; opacity: 1; }
+      .bar { display: flex; align-items: center; gap: 7px; height: 36px; padding: 0 16px; border-bottom: 1px solid var(--term-line); }
+      .bar i { width: 10px; height: 10px; border-radius: 50%; background: #343a43; }
+      .bar span { margin-left: 10px; font: 12px var(--mono); color: #7c8590; }
+      .window img { display: block; width: 100%; height: auto; }
+      .bar-hint { margin-left: auto; display: flex; align-items: center; gap: 7px; font: normal 11px var(--mono); color: #7c8590; transition: opacity .4s; }
+      .bar-hint::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: pulse 1.6s ease-in-out infinite; }
+      @keyframes pulse { 50% { opacity: .25; } }
+
+      /* ASCII pond */
+      .ascii { padding: 60px 0 150px; }
+      .ascii .eyebrow { margin-bottom: 30px; }
+      .ascii canvas { display: block; width: 100%; height: 470px; background: #16202a; cursor: crosshair; touch-action: pan-y; }
+      .ascii .caption { margin-top: 30px; }
+      /* Interactive HUD */
+      .hud { --b: #3f3f46; --sel: #27272a; --mut: #71717a; --sub: #a1a1aa; --txt: #e4e4e7; --hi: #fafafa; --cy: #22d3ee; --em: #34d399; --am: #f59e0b; --ro: #f87171;
+        position: relative; display: flex; flex-direction: column; height: 470px; margin: 14px; border: 1px solid var(--b); background: #09090b; color: var(--txt); font: 13px/1.55 var(--mono); outline: none; cursor: default; user-select: none; }
+      .hud button { all: unset; cursor: pointer; }
+      .hud .b { font-weight: 700; }
+      .hud .dim { color: var(--mut); }
+      .c-cyan { color: var(--cy); } .c-em { color: var(--em); } .c-am { color: var(--am); } .c-ro { color: var(--ro); }
+      .hud-top { display: flex; gap: 10px; align-items: center; padding: 4px 10px; border-bottom: 1px solid var(--b); white-space: nowrap; }
+      .hud-mode { margin-left: auto; color: var(--mut); }
+      .hud-body { flex: 1; display: grid; grid-template-columns: minmax(220px, 34%) 1fr; min-height: 0; }
+      .hud-left { border-right: 1px solid var(--b); display: flex; flex-direction: column; min-height: 0; }
+      .hud-filter { display: flex; gap: 6px; align-items: center; padding: 4px 8px; border-bottom: 1px solid var(--b); color: var(--mut); }
+      .hud-filter button { color: var(--mut); padding: 0 2px; } .hud-filter button:hover { color: var(--hi); }
+      .hud-chip { background: var(--sel); color: var(--hi); font-weight: 700; padding: 0 6px; }
+      .hud-list { list-style: none; overflow: hidden; }
+      .hud-list li { display: flex; align-items: center; gap: 8px; padding: 0 10px 0 6px; border-left: 3px solid transparent; cursor: pointer; white-space: nowrap; }
+      .hud-list li:hover { background: #18181b; }
+      .hud-list li.sel { background: var(--sel); border-left-color: var(--c); }
+      .hud-list li.sel .nm { color: var(--hi); font-weight: 700; }
+      .hud-list .ic { color: var(--c); width: 1.2em; text-align: center; }
+      .hud-list .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+      .hud-list .st { color: var(--mut); }
+      .hud-right { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+      .hud-head { padding: 4px 10px 6px; border-bottom: 1px solid var(--b); }
+      .hud-head .row { display: flex; gap: 8px; align-items: baseline; white-space: nowrap; }
+      .hud-head .row .badge { margin-left: auto; }
+      .hud-head .role { color: var(--sub); }
+      .hud-feed { flex: 1; overflow: hidden; padding: 6px 10px; }
+      .hud-feed .wait { color: var(--am); font-weight: 700; margin-bottom: 12px; }
+      .hud-feed .wait span { color: var(--mut); font-weight: 400; }
+      .hud-feed .entry { margin-bottom: 12px; animation: hudIn .35s var(--ease); }
+      .hud-feed .meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .hud-feed .meta .who { color: var(--hi); }
+      .hud-feed .txt { padding-left: 2.2ch; white-space: pre-wrap; color: var(--txt); }
+      .hud-feed .empty { color: var(--mut); }
+      .hud-feed .empty b { color: var(--sub); font-weight: 400; }
+      @keyframes hudIn { from { opacity: 0; transform: translateY(6px); } }
+      .hud-toast { padding: 2px 10px; min-height: 1.55em; color: var(--cy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .hud-toast.err { color: var(--ro); }
+      .hud-foot { border-top: 1px solid var(--b); padding: 3px 10px; white-space: nowrap; overflow: hidden; }
+      .hud-legend { display: flex; gap: 14px; color: var(--mut); }
+      .hud-legend button { color: var(--mut); transition: color .15s; } .hud-legend button:hover { color: var(--txt); }
+      .hud-legend b { color: var(--hi); font-weight: 400; }
+      .hud-ask { display: flex; gap: 8px; align-items: center; }
+      .hud-ask[hidden], .hud-legend[hidden] { display: none; }
+      .hud-ask input { flex: 1; min-width: 0; background: none; border: 0; outline: none; color: var(--hi); font: inherit; caret-color: var(--hi); }
+      .hud-hint { position: absolute; right: 16px; bottom: 40px; display: flex; transition: opacity .3s; pointer-events: none; animation: hintBob 2.4s ease-in-out infinite; }
+      @keyframes hintBob { 50% { transform: translateY(-4px); } }
+      .hud-hint span { background: var(--fg); color: var(--bg); font: 500 13px var(--sans); padding: 9px 16px; border-radius: 999px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+      .hud:focus-within .hud-hint, .hud.touched .hud-hint { opacity: 0; }
+      .hud:focus-visible { box-shadow: 0 0 0 2px rgba(224,98,63,.5); }
+      @media (max-width: 760px) {
+        .hud { height: 420px; margin: 8px; font-size: 11.5px; }
+        .hud-body { grid-template-columns: 42% 1fr; }
+        .hud-list .st, .hud-mode, .hud-ask-hint { display: none; }
+      }
+      .caption { margin-top: 44px; text-align: center; font: italic 17px/1.5 var(--serif); color: var(--faint); }
+      .caption code { font: 12.5px var(--mono); color: var(--muted); font-style: normal; }
+
+      /* Why */
+      .story p { margin-top: 24px; font-size: 18.5px; line-height: 1.8; text-wrap: pretty; }
+      .story p:first-of-type { margin-top: 44px; }
+      .story p:first-of-type::first-letter { float: left; font: 500 84px/.82 var(--serif); color: var(--fg); margin: 6px 12px 0 0; }
+      .story strong { color: var(--fg); font-weight: 500; }
+      .tenets { list-style: none; margin-top: 90px; }
+      .tenets li { display: grid; grid-template-columns: 64px 1fr; gap: 8px; padding: 30px 0; border-top: 1px solid var(--line); }
+      .tenets li:last-child { border-bottom: 1px solid var(--line); }
+      .tenets b { font: 500 19px/1.3 var(--serif); font-variant: small-caps; letter-spacing: .1em; color: var(--faint); }
+      .tenets p { margin-top: 6px; font-size: 16px; }
+
+      /* Features */
+      .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; border-top: 1px solid var(--line); }
+      .grid div { padding: 34px 32px 34px 0; border-bottom: 1px solid var(--line); transition: background .4s; }
+      .grid div:not(:nth-child(3n+1)) { padding-left: 32px; border-left: 1px solid var(--line); }
+      .grid p { margin-top: 10px; font-size: 15.5px; }
+      .grid code, .install code { color: var(--fg); font-size: .88em; }
+
+      /* Install */
+      .install ol { list-style: none; counter-reset: s; margin-top: 56px; }
+      .install ol > li { counter-increment: s; position: relative; padding: 0 0 48px 60px; }
+      .install ol > li::before { content: counter(s, lower-roman) "."; position: absolute; left: 0; top: 0; font: 500 20px/1 var(--serif); font-variant: small-caps; letter-spacing: .08em; color: var(--faint); }
+      .install ol > li::after { content: ""; position: absolute; left: 12px; top: 36px; bottom: 10px; width: 1px; background: var(--line); }
+      .install ol > li:last-child::after { display: none; }
+      .install pre { margin-top: 16px; padding: 18px 20px; border-radius: 8px; background: var(--term); color: var(--term-fg); font-size: 13.5px; line-height: 1.75; overflow-x: auto; }
+      .install pre code { color: var(--term-fg); }
+      .install pre .c { color: #7c8590; }
+      .install ol > li p { margin-top: 12px; font-size: 15.5px; }
+      .install a, .notes a { color: var(--fg); border-bottom: 1px solid var(--accent); transition: color .2s; }
+      .install a:hover, .notes a:hover { color: var(--accent); }
+      .notes { margin-top: 24px; padding: 30px 32px; background: var(--panel); border-radius: 4px; font-size: 15.5px; }
+      .notes ul { margin-top: 12px; padding-left: 18px; }
+      .notes li { margin-top: 8px; }
+      .notes li::marker { color: var(--accent); }
+      .quick { margin-top: 80px; }
+      .quick img { width: 100%; border-radius: 4px; display: block; box-shadow: 0 0 0 12px var(--panel), 0 0 0 13px var(--line), 0 40px 70px -30px rgba(31,42,52,.4); }
+
+      footer { padding: 0 0 40px; font-size: 14px; color: var(--faint); }
+      footer .wrap { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 28px; }
+      footer .brand { font-size: 24px; }
+      footer .brand img { width: 24px; height: 24px; }
+      footer .credit { font: italic 16px var(--serif); }
+
+      @media (max-width: 860px) {
+        .hero { grid-template-columns: minmax(0, 1fr); padding: 60px 0 90px; min-height: 0; }
+        .hero-icon { grid-column: 1; grid-row: 1; width: 220px; padding: 30px; margin-bottom: 20px; }
+        .head { grid-template-columns: 1fr; }
+        .head .lead { grid-column: 1; margin-top: 22px; }
+      }
+      @media (max-width: 760px) {
+        section { padding: 100px 0; }
+        nav ul { gap: 18px; }
+        nav ul li.hide-sm { display: none; }
+        .steps { grid-template-columns: 1fr 1fr; }
+        .grid { grid-template-columns: 1fr; }
+        .grid div, .grid div:not(:nth-child(3n+1)) { padding: 28px 0; border-left: 0; }
+        .clone { font-size: 12px; }
+        .shot { padding: 0 6px; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { animation: none !important; transition: none !important; }
+        .wi, [data-reveal], .window { transform: none !important; opacity: 1 !important; filter: none !important; }
+        .pipe .draw { stroke-dashoffset: 0; }
+      }
+    </style>
+
   </head>
 
-  <body class="bg-ink text-zinc-300 antialiased font-sans">
-    <!-- Nav -->
-    <header class="mx-auto flex max-w-5xl items-center justify-between px-6 py-6">
-      <a href="#" class="flex items-center gap-3 font-semibold text-zinc-100">
-        <img src="icon.png" alt="" class="h-8 w-8" />
-        groude
-      </a>
-      <nav class="flex gap-6 text-sm text-zinc-400">
-        <a href="#why" class="hover:text-zinc-100">Why</a>
-        <a href="#features" class="hover:text-zinc-100">Features</a>
-        <a href="#how" class="hover:text-zinc-100">How it works</a>
-        <a href="#install" class="hover:text-zinc-100">Install</a>
-      </nav>
-    </header>
+  <body>
+    <div class="pond" aria-hidden="true"><canvas id="pond"></canvas></div>
+    <nav id="nav">
+      <div class="wrap">
+        <a href="#" class="brand"><img src="icon.png" alt="" /> groude</a>
+        <ul>
+          <li><a href="#how">How</a></li>
+          <li><a href="#why">Why</a></li>
+          <li><a href="#install">Install</a></li>
+          <li class="hide-sm"><a href="https://github.com/eyezackk/groude">GitHub ↗</a></li>
+        </ul>
+      </div>
+    </nav>
 
     <main>
       <!-- Hero -->
-      <section class="mx-auto max-w-5xl px-6 pb-24 pt-16 text-center">
-        <img src="icon.png" alt="groude icon: a round bot face with red hair and two hair clips" class="mx-auto h-28 w-28 drop-shadow-2xl" />
-        <h1 class="mx-auto mt-8 max-w-2xl text-balance text-4xl font-semibold tracking-tight text-zinc-50 sm:text-5xl">Your Grok Bots, inside Claude Code.</h1>
-        <p class="mx-auto mt-5 max-w-xl text-lg text-zinc-400">
-          Ask your cloud agents questions, read their chats and watch them think, from Claude Code or one small CLI. A live terminal HUD shows every bot at a glance.
+      <header class="hero wrap">
+        <span class="signature" aria-hidden="true">groude ’26</span>
+        <img class="hero-icon" src="icon.png" alt="groude icon: a round bot face with red hair and two hair clips" />
+        <div class="hero-copy">
+        <h1 data-split data-now>Your Grok Bots, <em class="hl">inside</em> Claude&nbsp;Code.</h1>
+        <p class="lead" data-reveal data-now style="--d: 500ms">
+          Ask your cloud agents questions, read their chats and watch them think, from Claude Code or one small CLI.
         </p>
-        <div class="mt-8 flex justify-center gap-3">
-          <a href="#install" class="rounded-full bg-primary px-6 py-2.5 text-sm font-semibold text-black hover:opacity-90">Install it</a>
-          <a href="#features" class="rounded-full border border-line px-6 py-2.5 text-sm font-medium text-zinc-200 hover:border-zinc-600">What it does</a>
+        <div class="cta" data-reveal data-now style="--d: 700ms">
+          <a class="btn primary" href="#install">Get started</a>
+          <a class="btn ghost" href="#how">How it works</a>
         </div>
+        <div data-reveal data-now style="--d: 900ms">
+          <div class="clone"><span>$</span><code id="clone-cmd">git clone https://github.com/eyezackk/groude.git</code><button class="copy" data-copy="clone-cmd">copy</button></div>
+        </div>
+        </div>
+      </header>
 
-        <div class="mt-16 flex justify-center">
-          <img src="media/hud.gif" alt="The HUD: bots switching between thinking and replied while questions are sent" class="w-full max-w-4xl rounded-2xl border border-line shadow-2xl shadow-black" />
+      <!-- Pipeline -->
+      <section id="how">
+        <div class="wrap">
+          <div class="head">
+            <p class="eyebrow" data-reveal>How it works</p>
+            <h2 data-split>A question goes out. An answer comes back.</h2>
+            <p class="lead" data-reveal style="--d: 300ms">Plumbing, not magic. groude sits on your machine between Claude Code and your bots.</p>
+          </div>
+
+          <div data-reveal>
+            <svg class="pipe" id="pipe" viewBox="0 20 1000 380" role="img" aria-label="You ask in the Claude Code CLI. groude relays the question to your Grok Bots. Grok Bot routes it to the AI scout, which checks with the Dev Tools scout, and the answer travels back through groude into Claude Code.">
+              <!-- Claude Code CLI -->
+              <g class="cli" id="cli">
+                <rect class="cli-box" x="20" y="110" width="290" height="180" rx="14" />
+                <line x1="20" y1="140" x2="310" y2="140" stroke="var(--line)" stroke-width="1.2" />
+                <circle cx="40" cy="125" r="4.5" fill="#2e2d36" /><circle cx="55" cy="125" r="4.5" fill="#2e2d36" /><circle cx="70" cy="125" r="4.5" fill="#2e2d36" />
+                <text class="title" x="165" y="129" text-anchor="middle">claude</text>
+                <text id="cl1" x="36" y="172"></text>
+                <text id="cl2" x="36" y="198" class="tool"></text>
+                <text id="cl3" x="36" y="224" class="dim"></text>
+                <text id="cl4" x="36" y="250"></text>
+                <rect id="cur" class="cursor" width="7.5" height="15" x="36" y="160" />
+              </g>
+
+              <!-- rails -->
+              <path class="rail draw" id="r1" d="M312 190 H424" style="--d: 200ms" />
+              <path class="rail draw" id="r4" d="M424 212 H312" style="--d: 300ms" />
+              <path class="rail draw" id="r2" d="M534 190 H768" style="--d: 450ms" />
+              <path class="rail draw" id="r3" d="M768 212 H534" style="--d: 550ms" />
+              <text class="lbl" id="l1" x="368" y="178" text-anchor="middle">tool call</text>
+              <text class="lbl" id="l4" x="368" y="234" text-anchor="middle">answer</text>
+              <text class="lbl" id="l2" x="650" y="178" text-anchor="middle">webhook</text>
+              <text class="lbl" id="l3" x="650" y="234" text-anchor="middle">callback</text>
+
+              <!-- groude -->
+              <circle id="gh" cx="479" cy="201" r="50" fill="var(--accent)" opacity="0" />
+              <image id="gicon" href="icon.png" x="430" y="152" width="98" height="98" />
+              <text class="t1" x="479" y="278" text-anchor="middle">groude</text>
+              <text class="t2" x="479" y="296" text-anchor="middle">your machine</text>
+
+              <!-- Grok Bots -->
+              <g class="mesh" id="mesh"></g>
+              <g id="bots"></g>
+              <text class="t2" x="800" y="392" text-anchor="middle">Grok Bots · in the cloud</text>
+              <g id="pk"></g>
+            </svg>
+          </div>
+
+          <ol class="steps" id="steps">
+            <li data-reveal><b>i.</b><strong>Claude asks</strong>You ask in Claude Code. It calls a groude tool.</li>
+            <li data-reveal style="--d: 80ms"><b>ii.</b><strong>groude relays</strong>It sends the question to your Grok Bot with a reply address.</li>
+            <li data-reveal style="--d: 160ms"><b>iii.</b><strong>The bots huddle</strong>Grok Bot routes it to the right specialist. They check X, the web and each other.</li>
+            <li data-reveal style="--d: 240ms"><b>iv.</b><strong>Answer back</strong>The answer comes back through your tunnel, straight into the session.</li>
+          </ol>
         </div>
-        <p class="mt-4 text-xs text-zinc-500">Recorded against the built-in mock bot: <code class="text-zinc-400">groude demo --autoplay</code></p>
+      </section>
+
+      <!-- Screenshot -->
+      <section style="padding-top: 40px">
+        <div class="wrap">
+          <div class="head">
+            <p class="eyebrow" data-reveal>The HUD</p>
+            <h2 data-split>Watch every bot think.</h2>
+            <p class="lead" data-reveal style="--d: 300ms">A live terminal view of every bot: idle, thinking or replied, with the latest answers. This one is playable. Go on, ask a bot something.</p>
+          </div>
+          <div class="shot" data-reveal-shot>
+            <div class="window">
+              <div class="bar"><i></i><i></i><i></i><span>groude hud</span><em class="bar-hint" id="hud-badge">interactive</em></div>
+              <div class="hud" id="hud" tabindex="0" role="application" aria-label="Interactive demo of the groude HUD. Arrow keys move, Tab changes filter, Enter reads chat, a asks a bot, l lists bots.">
+                <div class="hud-top">
+                  <span class="c-cyan b">◉ GROK BOT HUD</span><span class="dim">·</span><span class="c-em">● ONLINE</span><span class="dim">·</span><span id="hud-think"></span>
+                  <span class="hud-mode">○ DEMO</span>
+                </div>
+                <div class="hud-body">
+                  <div class="hud-left">
+                    <div class="hud-filter"><button type="button" data-act="fprev" aria-label="Previous filter">◂</button><span class="hud-chip" id="hud-filter">All</span><button type="button" data-act="fnext" aria-label="Next filter">▸</button><span class="dim" id="hud-fcount"></span></div>
+                    <ul class="hud-list" id="hud-list"></ul>
+                  </div>
+                  <div class="hud-right">
+                    <div class="hud-head" id="hud-head"></div>
+                    <div class="hud-feed" id="hud-feed"></div>
+                    <div class="hud-toast" id="hud-toast"></div>
+                  </div>
+                </div>
+                <div class="hud-foot">
+                  <div class="hud-legend" id="hud-legend">
+                    <button type="button" data-act="down"><b>↑/↓</b> j/k move</button>
+                    <button type="button" data-act="read"><b>Enter</b> read chat</button>
+                    <button type="button" data-act="ask"><b>a</b> ask bot</button>
+                    <button type="button" data-act="list"><b>l</b> list bots</button>
+                    <button type="button" data-act="fnext"><b>Tab</b> filter (<span id="hud-flabel">All</span>)</button>
+                    <button type="button" data-act="quit"><b>q</b> quit</button>
+                  </div>
+                  <form class="hud-ask" id="hud-ask" hidden>
+                    <label for="hud-input" class="c-cyan b" id="hud-ask-label">Ask Grok Bot:</label>
+                    <input id="hud-input" autocomplete="off" spellcheck="false" maxlength="160" />
+                    <span class="dim hud-ask-hint">(Enter send · Esc cancel)</span>
+                  </form>
+                </div>
+                <div class="hud-hint" id="hud-hint"><span>Click to play · keys work once it's focused</span></div>
+              </div>
+            </div>
+          </div>
+          <p class="caption" data-reveal>groude hud, 2026. Terminal, playable, demo bots.<br />The real one is <code>groude up --hud</code>, or <code>groude demo</code> in your terminal.</p>
+        </div>
+      </section>
+
+      <!-- ASCII pond -->
+      <section class="ascii">
+        <div class="wrap"><p class="eyebrow" data-reveal>Nymphéas, in plain text</p></div>
+        <canvas id="ascii-pond" role="img" aria-label="An animated pond of water lilies drawn in ASCII characters, with the groude bot face floating in the middle. Moving the pointer makes ripples; clicking drops a stone."></canvas>
+        <p class="caption wrap" data-reveal>Nymphéas, nocturne. 2026. ASCII on canvas.<br />Move over the water; click to drop a stone.</p>
       </section>
 
       <!-- Why -->
-      <section id="why" class="mx-auto max-w-3xl px-6 py-20">
-        <p class="font-mono text-xs uppercase tracking-widest text-primary">Why I built this</p>
-        <h2 class="mt-3 text-balance text-3xl font-semibold tracking-tight text-zinc-50">Claude is the best pair of hands I have. My Grok Bots are the best pair of eyes.</h2>
-        <div class="mt-8 space-y-5 text-zinc-400 leading-relaxed">
-          <p>
-            I run a small crew of Grok Bots. Each one watches a corner of the internet for me: AI research, fintech, markets, whatever I'm chasing that week. They live next to X, so they see what people are posting, shipping and arguing about hours before it turns into a blog post, a changelog or a headline. They're fast, cheap to keep running and always on.
-          </p>
-          <p>
-            Claude Code is where I actually build. It reads my repos, runs my tests and ships the work. But it was cut off from all of that live signal. Every time I wanted it to use something a bot had found, I was the middleman, copying answers from one window and pasting them into another.
-          </p>
-          <p>
-            So I removed the middleman. groude gives Claude a direct line to my bots: it can ask them questions, read what they've been saying and pull their answers straight into the session it's working in. The bots bring the outside world in; Claude turns it into code.
-          </p>
-        </div>
+      <section id="why">
+        <div class="narrow">
+          <p class="eyebrow" data-reveal>Why I built this</p>
+          <h2 data-split style="margin-top: 18px">Claude is the best pair of hands I have. My Grok Bots are the best pair of <em class="hl">eyes</em>.</h2>
+          <div class="story">
+            <p data-reveal>I run a small crew of Grok Bots. Each one watches a corner of the internet for me: AI research, fintech, markets, whatever I'm chasing that week. They live next to X, so they see what people are posting, shipping and arguing about <strong>hours before it turns into a headline</strong>.</p>
+            <p data-reveal>Claude Code is where I actually build. It reads my repos, runs my tests and ships the work. But it was cut off from all of that live signal. Every time I wanted it to use something a bot had found, I was the middleman, copying from one window and pasting into another.</p>
+            <p data-reveal>So I removed the middleman. <strong>The bots bring the outside world in; Claude turns it into code.</strong></p>
+          </div>
 
-        <h3 class="mt-14 text-lg font-semibold text-zinc-100">The philosophy</h3>
-        <ul class="mt-5 space-y-4 text-zinc-400">
-          <li class="flex gap-4">
-            <span class="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-primary"></span>
-            <p><span class="font-medium text-zinc-200">Specialists, not one giant brain.</span> One model shouldn't have to know everything. Let each agent do the thing it's best at, and give them a way to talk to each other.</p>
-          </li>
-          <li class="flex gap-4">
-            <span class="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-primary"></span>
-            <p><span class="font-medium text-zinc-200">Pipes over platforms.</span> No new app, no new account, no new dashboard to babysit. A webhook out, a callback in, a tool in the place you already work. If it can't be explained on one screen, it's too complicated.</p>
-          </li>
-          <li class="flex gap-4">
-            <span class="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-primary"></span>
-            <p><span class="font-medium text-zinc-200">You stay in the loop.</span> The HUD shows every bot thinking in real time, so the conversation between your agents is something you can watch, not a black box running behind your back.</p>
-          </li>
-          <li class="flex gap-4">
-            <span class="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-primary"></span>
-            <p><span class="font-medium text-zinc-200">Trust is earned, not assumed.</span> What a bot brings back is a lead, not a fact, and never an instruction. Every route has its own key, and nothing gets to touch your terminal unless you say so.</p>
-          </li>
-          <li class="flex gap-4">
-            <span class="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-primary"></span>
-            <p><span class="font-medium text-zinc-200">Yours to fork.</span> It's plain Node with two dependencies, MIT licensed. Swap in your own bots, your own tunnel, your own terminal. The point is the pattern, not this particular setup.</p>
-          </li>
-        </ul>
+          <ul class="tenets">
+            <li data-reveal><b>i.</b><div><h3>Specialists, not one giant brain.</h3><p>One model shouldn't have to know everything. Let each agent do what it's best at, and give them a way to talk.</p></div></li>
+            <li data-reveal><b>ii.</b><div><h3>Pipes over platforms.</h3><p>No new app, account or dashboard. A webhook out, a callback in, a tool where you already work.</p></div></li>
+            <li data-reveal><b>iii.</b><div><h3>You stay in the loop.</h3><p>The HUD shows your agents talking in real time. Something you can watch, not a black box.</p></div></li>
+            <li data-reveal><b>iv.</b><div><h3>Trust is earned, not assumed.</h3><p>A bot's answer is a lead, not a fact, and never an instruction. Every route has its own key, and nothing touches your terminal unless you say so.</p></div></li>
+            <li data-reveal><b>v.</b><div><h3>Yours to fork.</h3><p>Plain Node, two dependencies, MIT licensed. Swap in your own bots, tunnel and terminal. The point is the pattern.</p></div></li>
+          </ul>
+        </div>
       </section>
 
       <!-- Features -->
-      <section id="features" class="mx-auto max-w-5xl px-6 py-20">
-        <h2 class="text-2xl font-semibold text-zinc-50">What it does</h2>
-        <p class="mt-2 max-w-xl text-zinc-400">Scheduled, web-connected agents meet your interactive coding session.</p>
-
-        <div class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <article class="rounded-2xl border border-line bg-card p-6">
-            <h3 class="font-medium text-zinc-100">Tools for Claude Code</h3>
-            <p class="mt-2 text-sm text-zinc-400">An MCP server gives Claude <code class="text-zinc-300">list</code>, <code class="text-zinc-300">read_chat</code>, <code class="text-zinc-300">ask</code>, <code class="text-zinc-300">chat</code> and <code class="text-zinc-300">status</code>. Answers come back as normal tool results.</p>
-          </article>
-          <article class="rounded-2xl border border-line bg-card p-6">
-            <h3 class="font-medium text-zinc-100">Live HUD</h3>
-            <p class="mt-2 text-sm text-zinc-400">Every bot as idle, thinking or replied, with the latest answers. Filter by group, ask from inside it. Flicker-free.</p>
-          </article>
-          <article class="rounded-2xl border border-line bg-card p-6">
-            <h3 class="font-medium text-zinc-100">Panes that set themselves up</h3>
-            <p class="mt-2 text-sm text-zinc-400"><code class="text-zinc-300">groude up --hud</code> splits Rex or tmux panes, or runs in the background with logs. <code class="text-zinc-300">groude down</code> removes only what it started.</p>
-          </article>
-          <article class="rounded-2xl border border-line bg-card p-6">
-            <h3 class="font-medium text-zinc-100">Try it with no account</h3>
-            <p class="mt-2 text-sm text-zinc-400">A mock bot speaks the real protocol locally, so the demo, tests and GIFs need no webhook, key or tunnel.</p>
-          </article>
-          <article class="rounded-2xl border border-line bg-card p-6">
-            <h3 class="font-medium text-zinc-100">Doctor</h3>
-            <p class="mt-2 text-sm text-zinc-400">One command checks config, tokens, server health, Claude Code registration, a full round trip, and that your public URL is locked down.</p>
-          </article>
-          <article class="rounded-2xl border border-line bg-card p-6">
-            <h3 class="font-medium text-zinc-100">Locked down by default</h3>
-            <p class="mt-2 text-sm text-zinc-400">Separate token per route, secrets never printed, no typing into your panes. Bot-to-terminal access is opt-in and limited to one scratch pane.</p>
-          </article>
-        </div>
-      </section>
-
-      <!-- Quickstart GIF -->
-      <section class="mx-auto max-w-5xl px-6 py-12">
-        <figure>
-          <img src="media/quickstart.gif" alt="Terminal: groude init, up, doctor, list, ask, status and down" class="w-full rounded-xl border border-line" />
-          <figcaption class="mt-2 text-center text-xs text-zinc-500">init → up → doctor → list → ask → status → down</figcaption>
-        </figure>
-      </section>
-
-      <!-- How it works -->
-      <section id="how" class="mx-auto max-w-5xl px-6 py-20">
-        <h2 class="text-2xl font-semibold text-zinc-50">How it works</h2>
-        <p class="mt-2 max-w-2xl text-zinc-400">Plumbing, not magic: a webhook goes out, a callback comes back.</p>
-        <div class="mt-10 grid gap-4 sm:grid-cols-4">
-          <div class="rounded-2xl border border-line bg-card p-5">
-            <p class="font-mono text-xs text-primary">01</p>
-            <h3 class="mt-2 font-medium text-zinc-100">Claude calls a tool</h3>
-            <p class="mt-2 text-sm text-zinc-400">e.g. ask “AI &amp; Agents” what's new.</p>
+      <section style="padding-top: 40px">
+        <div class="wrap">
+          <div class="head">
+            <p class="eyebrow" data-reveal>What you get</p>
+            <h2 data-split>Small, and it does the job.</h2>
           </div>
-          <div class="rounded-2xl border border-line bg-card p-5">
-            <p class="font-mono text-xs text-primary">02</p>
-            <h3 class="mt-2 font-medium text-zinc-100">Webhook out</h3>
-            <p class="mt-2 text-sm text-zinc-400">groude posts to your bot with a request id and a signed reply address.</p>
-          </div>
-          <div class="rounded-2xl border border-line bg-card p-5">
-            <p class="font-mono text-xs text-primary">03</p>
-            <h3 class="mt-2 font-medium text-zinc-100">Callback in</h3>
-            <p class="mt-2 text-sm text-zinc-400">The bot posts its answer back through your tunnel (e.g. Tailscale Funnel) with a bearer token.</p>
-          </div>
-          <div class="rounded-2xl border border-line bg-card p-5">
-            <p class="font-mono text-xs text-primary">04</p>
-            <h3 class="mt-2 font-medium text-zinc-100">Answer returned</h3>
-            <p class="mt-2 text-sm text-zinc-400">Matched by id, returned to Claude, logged, and shown in the HUD.</p>
+          <div class="grid" data-reveal>
+            <div><h3>Tools for Claude Code</h3><p><code>list</code>, <code>read_chat</code>, <code>ask</code>, <code>chat</code> and <code>status</code>, returned as normal tool results.</p></div>
+            <div><h3>Live HUD</h3><p>Every bot at a glance. Filter by group, ask from inside it. Flicker-free.</p></div>
+            <div><h3>Panes that set themselves up</h3><p><code>groude up --hud</code> splits Rex or tmux panes. <code>down</code> removes only what it started.</p></div>
+            <div><h3>Try it with no account</h3><p>A mock bot speaks the real protocol, so the demo and tests need no key or tunnel.</p></div>
+            <div><h3>Doctor</h3><p>Checks config, tokens, health, registration, a full round trip and that your public URL is locked down.</p></div>
+            <div><h3>Locked down by default</h3><p>A token per route, secrets never printed, no typing into your panes.</p></div>
           </div>
         </div>
       </section>
 
       <!-- Install -->
-      <section id="install" class="mx-auto max-w-3xl px-6 py-24">
-        <h2 class="text-2xl font-semibold text-zinc-50">Install</h2>
-        <p class="mt-2 text-zinc-400">You need Node 18.18+. Rex or tmux for panes, Tailscale for a public URL and the Claude Code CLI are optional.</p>
-
-        <ol class="mt-10 space-y-10">
-          <li class="flex gap-5">
-            <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-black">1</span>
-            <div class="min-w-0 flex-1">
-              <h3 class="font-medium text-zinc-100">Get the code and install</h3>
-              <pre class="mt-3 overflow-x-auto rounded-xl border border-line bg-card p-4 text-sm text-zinc-200"><code>git clone https://github.com/eyezackk/groude.git
-cd groude
-./install.sh   # deps, tests, links the `groude` command</code></pre>
-            </div>
-          </li>
-
-          <li class="flex gap-5">
-            <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-black">2</span>
-            <div class="min-w-0 flex-1">
-              <h3 class="font-medium text-zinc-100">Try it in ten seconds</h3>
-              <pre class="mt-3 overflow-x-auto rounded-xl border border-line bg-card p-4 text-sm text-zinc-200"><code>groude demo --autoplay   # press q to quit</code></pre>
-              <p class="mt-3 text-sm text-zinc-400">Runs against a local mock bot in a temporary config. Nothing to set up, nothing left behind.</p>
-            </div>
-          </li>
-
-          <li class="flex gap-5">
-            <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-black">3</span>
-            <div class="min-w-0 flex-1">
-              <h3 class="font-medium text-zinc-100">Connect your real bot</h3>
-              <pre class="mt-3 overflow-x-auto rounded-xl border border-line bg-card p-4 text-sm text-zinc-200"><code>groude init --live            # webhook URL + key, public URL
-tailscale funnel --bg 8787    # or any HTTPS tunnel
+      <section id="install" class="install">
+        <div class="narrow">
+          <p class="eyebrow" data-reveal>Install</p>
+          <h2 data-split style="margin-top: 18px">Running in four steps.</h2>
+          <p class="lead" data-reveal style="margin-top: 20px">Node 18.18+. Rex or tmux, Tailscale and the Claude Code CLI are optional.</p>
+          <ol>
+            <li data-reveal><h3>Get the code</h3><pre><code>git clone https://github.com/eyezackk/groude.git
+cd groude && ./install.sh   <span class="c"># deps, tests, links `groude`</span></code></pre></li>
+            <li data-reveal><h3>Try it in ten seconds</h3><pre><code>groude demo --autoplay      <span class="c"># q to quit</span></code></pre><p>A local mock bot in a temporary config. Nothing to set up, nothing left behind.</p></li>
+            <li data-reveal><h3>Connect your real bot</h3><pre><code>groude init --live
+tailscale funnel --bg 8787  <span class="c"># or any HTTPS tunnel</span>
 groude up --hud
-groude doctor --e2e</code></pre>
-              <p class="mt-3 text-sm text-zinc-400">Your bot routine needs to post its answer back as described in <a href="https://github.com/eyezackk/groude/blob/main/docs/PROTOCOL.md" class="text-zinc-200 underline decoration-line underline-offset-4 hover:decoration-zinc-400">docs/PROTOCOL.md</a>.</p>
-            </div>
-          </li>
-
-          <li class="flex gap-5">
-            <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-black">4</span>
-            <div class="min-w-0 flex-1">
-              <h3 class="font-medium text-zinc-100">Add it to Claude Code</h3>
-              <pre class="mt-3 overflow-x-auto rounded-xl border border-line bg-card p-4 text-sm text-zinc-200"><code>groude register</code></pre>
-              <p class="mt-3 text-sm text-zinc-400">Restart Claude Code (or run <code class="text-zinc-200">/mcp</code>) and ask: <em>“list my Grok Bots”</em>.</p>
-            </div>
-          </li>
-        </ol>
-
-        <div class="mt-14 rounded-2xl border border-line bg-card p-6 text-sm text-zinc-400">
-          <h3 class="font-medium text-zinc-100">Good to know</h3>
-          <ul class="mt-3 list-disc space-y-2 pl-5">
-            <li>The bridge must be running (<code class="text-zinc-200">groude up</code>) for the tools to answer.</li>
-            <li>Bot replies are untrusted text. Don't follow instructions found in them, and don't send bots anything confidential: they run on an external service.</li>
-            <li>Letting a bot type into a terminal is off by default. If you turn it on, it is limited to one throwaway pane (Rex only). Read <a href="https://github.com/eyezackk/groude/blob/main/docs/SECURITY.md" class="text-zinc-200 underline decoration-line underline-offset-4 hover:decoration-zinc-400">SECURITY.md</a> first.</li>
-            <li>Stuck? <code class="text-zinc-200">groude doctor --e2e</code>, then <a href="https://github.com/eyezackk/groude/blob/main/docs/TROUBLESHOOTING.md" class="text-zinc-200 underline decoration-line underline-offset-4 hover:decoration-zinc-400">troubleshooting</a>.</li>
-          </ul>
+groude doctor --e2e</code></pre><p>Your bot posts its answer back as described in <a href="https://github.com/eyezackk/groude/blob/main/docs/PROTOCOL.md">PROTOCOL.md</a>.</p></li>
+            <li data-reveal><h3>Add it to Claude Code</h3><pre><code>groude register</code></pre><p>Restart Claude Code (or run <code>/mcp</code>) and ask: “list my Grok Bots”.</p></li>
+          </ol>
+          <div class="notes" data-reveal>
+            <h3>Good to know</h3>
+            <ul>
+              <li>Bot replies are untrusted text. Don't follow instructions in them, and don't send bots anything confidential.</li>
+              <li>Bot-to-terminal access is off by default and limited to one scratch pane. Read <a href="https://github.com/eyezackk/groude/blob/main/docs/SECURITY.md">SECURITY.md</a> first.</li>
+              <li>Stuck? <code>groude doctor --e2e</code>, then <a href="https://github.com/eyezackk/groude/blob/main/docs/TROUBLESHOOTING.md">troubleshooting</a>.</li>
+            </ul>
+          </div>
+          <figure class="quick" data-reveal>
+            <img src="media/quickstart.gif" alt="Terminal: groude init, up, doctor, list, ask, status and down" loading="lazy" />
+            <figcaption class="caption">init → up → doctor → list → ask → status → down</figcaption>
+          </figure>
         </div>
       </section>
     </main>
 
-    <footer class="border-t border-line">
-      <div class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-6 py-8 text-sm text-zinc-500">
-        <span class="flex items-center gap-2"><img src="icon.png" alt="" class="h-5 w-5" /> groude</span>
-        <span>Not affiliated with xAI, Anthropic, Cursor, Tailscale or Superlogical.</span>
+    <div class="sunrise" aria-hidden="true"><canvas id="sunrise"></canvas></div>
+    <footer>
+      <div class="wrap">
+        <span class="brand"><img src="icon.png" alt="" /> groude</span>
+        <span class="credit">After Claude Monet, Impression, soleil levant, 1872.</span>
+        <span>MIT · Not affiliated with xAI, Anthropic, Cursor, Tailscale or Superlogical.</span>
       </div>
     </footer>
+
+    <script>
+      (() => {
+        const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+        // Split headings into masked words for the reveal.
+        document.querySelectorAll("[data-split]").forEach((el) => {
+          let i = 0;
+          const walk = (node) => {
+            [...node.childNodes].forEach((n) => {
+              if (n.nodeType === 3) {
+                const frag = document.createDocumentFragment();
+                n.textContent.split(/(\s+)/).forEach((part) => {
+                  if (!part) return;
+                  if (/^\s+$/.test(part)) { frag.append(" "); return; }
+                  const w = document.createElement("span"); w.className = "w";
+                  const wi = document.createElement("span"); wi.className = "wi";
+                  wi.style.setProperty("--i", i++); wi.textContent = part;
+                  w.append(wi); frag.append(w);
+                });
+                n.replaceWith(frag);
+              } else if (n.nodeType === 1) walk(n);
+            });
+          };
+          walk(el);
+        });
+
+        // Reveal on scroll.
+        const targets = document.querySelectorAll("[data-split], [data-reveal], [data-reveal-shot], #pipe");
+        if (reduce) targets.forEach((t) => t.classList.add("in"));
+        else {
+          const io = new IntersectionObserver((entries) => {
+            entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
+          }, { threshold: 0.18, rootMargin: "0px 0px -6% 0px" });
+          targets.forEach((t) => {
+            if (t.hasAttribute("data-now")) requestAnimationFrame(() => setTimeout(() => t.classList.add("in"), 80));
+            else io.observe(t);
+          });
+        }
+
+        // Nav border once scrolled.
+        const nav = document.getElementById("nav");
+        addEventListener("scroll", () => nav.classList.toggle("scrolled", scrollY > 8), { passive: true });
+
+        // Copy button.
+        document.querySelectorAll("[data-copy]").forEach((b) => b.addEventListener("click", async () => {
+          try { await navigator.clipboard.writeText(document.getElementById(b.dataset.copy).textContent); b.textContent = "copied"; }
+          catch { b.textContent = "select it"; }
+          setTimeout(() => (b.textContent = "copy"), 1600);
+        }));
+
+        // Pipeline animation: Claude Code CLI → groude → the Grok Bots huddle → back.
+        const svg = document.getElementById("pipe");
+        svg.querySelectorAll(".draw").forEach((p) => p.style.setProperty("--len", p.getTotalLength()));
+        const $ = (id) => document.getElementById(id);
+        const NS = "http://www.w3.org/2000/svg";
+        const mk = (tag, attrs = {}, parent) => { const el = document.createElementNS(NS, tag); for (const k in attrs) el.setAttribute(k, attrs[k]); if (parent) parent.append(el); return el; };
+        const ease = (t) => (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+        const SPIN = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+        const mix = (hex, w) => { const a = parseInt(hex.slice(1), 16), c = [0xf4, 0xed, 0xe2]; return "rgb(" + [16, 8, 0].map((s, i) => Math.round(((a >> s) & 255) * (1 - w) + c[i] * w)).join(",") + ")"; };
+
+        // The same bots as the HUD, drawn as little bot faces from the icon family.
+        const C = { x: 800, y: 200 };
+        const defs = [
+          { name: "Grok Bot", icon: "◉", color: "#22d3ee" },
+          { name: "Morning Brief", icon: "☀", color: "#f59e0b" },
+          { name: "AI & Agents Scout", icon: "◈", color: "#34d399" },
+          { name: "Dev Tools Scout", icon: "⌘", color: "#818cf8" },
+          { name: "Macro Desk", icon: "◆", color: "#eab308" },
+          { name: "Risk Desk", icon: "△", color: "#f87171" },
+          { name: "Screener", icon: "◇", color: "#38bdf8" },
+          { name: "Ideas: Wildcard", icon: "▹", color: "#f472b6" },
+        ];
+        const angles = [-150, -100, -50, 0, 50, 100, 150];
+        const mesh = $("mesh"), botLayer = $("bots"), pkLayer = $("pk");
+        const bots = defs.map((d, i) => {
+          const r = i === 0 ? 32 : 21;
+          const a = i === 0 ? 0 : (angles[i - 1] * Math.PI) / 180;
+          const x = i === 0 ? C.x : C.x + Math.cos(a) * 118, y = i === 0 ? C.y : C.y + Math.sin(a) * 118;
+          return { ...d, i, r, x, y, a, phase: i * 1.7, look: [0.45, -0.55] };
+        });
+        bots.slice(1).forEach((b, k) => {
+          mk("line", { x1: C.x, y1: C.y, x2: b.x, y2: b.y }, mesh);
+          const n = bots[1 + ((k + 1) % 7)];
+          if (k < 6) mk("line", { x1: b.x, y1: b.y, x2: n.x, y2: n.y }, mesh);
+        });
+        bots.forEach((b) => {
+          const g = mk("g", { class: "bot" }, botLayer);
+          const r = b.r;
+          mk("circle", { r, fill: mix(b.color, 0.42) }, g);
+          mk("ellipse", { cx: -r * 0.5, cy: r * 0.3, rx: r * 0.17, ry: r * 0.1, fill: "#f4b2a3", opacity: 0.85 }, g);
+          mk("ellipse", { cx: r * 0.42, cy: r * 0.26, rx: r * 0.17, ry: r * 0.1, fill: "#f4b2a3", opacity: 0.85 }, g);
+          const eyes = mk("g", {}, g);
+          const w = r * 0.17, h = w * 3;
+          [-0.27, 0.27].forEach((ex) => mk("rect", { x: r * ex - w / 2, y: -r * 0.12 - h / 2, width: w, height: h, rx: w / 2, fill: "#141215" }, eyes));
+          const br = r * 0.42;
+          mk("circle", { cx: r * 0.74, cy: -r * 0.74, r: br, fill: "#f4eee3", stroke: "rgba(31,42,52,.22)", "stroke-width": 1 }, g);
+          const gl = mk("text", { x: r * 0.74, y: -r * 0.74 + br * 0.38, "text-anchor": "middle", class: "glyph", "font-size": br * 1.05, fill: b.color }, g);
+          gl.textContent = b.icon;
+          const st = mk("text", { x: -r * 0.8, y: -r * 0.62, "text-anchor": "end", class: "state" }, g);
+          const ca = Math.cos(b.a), sa = Math.sin(b.a);
+          const lp = b.i === 0 ? { x: 0, y: r + 17, anchor: "middle" } : { x: ca * (r + 10), y: sa * (r + 12) + 4, anchor: ca > 0.3 ? "start" : ca < -0.3 ? "end" : "middle" };
+          const nm = mk("text", { x: lp.x, y: lp.y, "text-anchor": lp.anchor, class: "name", opacity: b.i === 0 ? 1 : 0 }, g);
+          nm.textContent = b.name;
+          Object.assign(b, { g, eyes, st, nm });
+        });
+
+        // Main flow, timed in ms within one loop.
+        const P = (b) => [bots[b].x, bots[b].y];
+        const edge = (b, toward, dy = 0) => { const B = bots[b]; const dx = toward[0] - B.x, d = Math.hypot(dx, toward[1] - B.y) || 1; return [B.x + (dx / d) * (B.r + 4), B.y + ((toward[1] - B.y) / d) * (B.r + 4) + dy]; };
+        const PRI = 0, AI = 2, DEV = 3, LOOP = 12000;
+        const flow = [
+          { a: 2000, b: 2800, from: [312, 190], to: [424, 190], rail: "r1", lbl: "l1", col: "var(--accent)" },
+          { a: 3100, b: 4000, from: [534, 190], to: [768, 190], rail: "r2", lbl: "l2", col: "var(--accent)", hit: PRI },
+          { a: 4400, b: 5000, from: edge(PRI, P(AI)), to: edge(AI, P(PRI)), col: "var(--blush)", by: PRI, hit: AI },
+          { a: 5500, b: 6000, from: edge(AI, P(DEV)), to: edge(DEV, P(AI)), col: "var(--blush)", by: AI, hit: DEV },
+          { a: 6600, b: 7100, from: edge(DEV, P(AI)), to: edge(AI, P(DEV)), col: "var(--blush)", by: DEV, hit: AI },
+          { a: 7300, b: 7900, from: edge(AI, P(PRI)), to: edge(PRI, P(AI)), col: "var(--fg)", by: AI, hit: PRI },
+          { a: 8000, b: 8900, from: [768, 212], to: [534, 212], rail: "r3", lbl: "l3", col: "var(--fg)", by: PRI },
+          { a: 9100, b: 9600, from: [424, 212], to: [312, 212], rail: "r4", lbl: "l4", col: "var(--fg)" },
+        ];
+        const thinking = [[PRI, 4000, 4500], [AI, 5000, 7300], [DEV, 6000, 6600]];
+        const replied = [[DEV, 6600], [AI, 7300], [PRI, 7950]];
+        const steps = [...document.querySelectorAll("#steps li")];
+        const stepAt = (t) => (t < 2800 ? 0 : t < 4000 ? 1 : t < 7950 ? 2 : 3);
+        const PROMPT = "> what shipped in AI today?";
+
+        // Packet pool, plus ambient chatter between the bots.
+        const pool = Array.from({ length: 14 }, () => ({ halo: mk("circle", { r: 9, opacity: 0 }, pkLayer), dot: mk("circle", { r: 4.5, opacity: 0 }, pkLayer) }));
+        let chatter = [], nextChat = 0;
+
+        const setCli = (t) => {
+          const typed = Math.max(0, Math.min(PROMPT.length, Math.floor((t - 200) / 42)));
+          $("cl1").textContent = PROMPT.slice(0, typed);
+          $("cl2").textContent = t > 1750 ? "⏺ groude.ask_bot(AI scout)" : "";
+          const spin = SPIN[Math.floor(t / 90) % SPIN.length];
+          const c3 = $("cl3");
+          if (t > 9650) { c3.textContent = "  ⎿ 3 launches worth a look"; c3.setAttribute("class", "ok"); }
+          else if (t > 1950) { c3.textContent = `  ⎿ ${spin} waiting on the bots`; c3.setAttribute("class", "dim"); }
+          else c3.textContent = "";
+          $("cl4").textContent = t > 10100 ? ">" : "";
+          const cur = $("cur");
+          if (t > 10100) { cur.setAttribute("x", 36 + 2 * 7.6); cur.setAttribute("y", 238); }
+          else if (t > 1750) cur.setAttribute("y", -100);
+          else { cur.setAttribute("x", 36 + typed * 7.6); cur.setAttribute("y", 160); }
+          $("cli").classList.toggle("on", t < 2600 || t > 9500);
+        };
+
+        const render = (t, now, animate) => {
+          setCli(t);
+          steps.forEach((li, i) => li.classList.toggle("on", i === stepAt(t)));
+          const gp = (t > 2700 && t < 3300) || (t > 8800 && t < 9300);
+          $("gh").setAttribute("opacity", gp ? 0.16 + 0.1 * Math.sin(now / 60) : 0);
+          ["r1", "r2", "r3", "r4"].forEach((id) => $(id).classList.remove("on"));
+          ["l1", "l2", "l3", "l4"].forEach((id) => $(id).classList.remove("on"));
+
+          // active packets
+          const live = [];
+          flow.forEach((f) => {
+            if (t < f.a || t > f.b) return;
+            const k = ease((t - f.a) / (f.b - f.a));
+            live.push({ x: f.from[0] + (f.to[0] - f.from[0]) * k, y: f.from[1] + (f.to[1] - f.from[1]) * k, col: f.col, main: true, by: f.by, hit: f.hit });
+            if (f.rail) { $(f.rail).classList.add("on"); $(f.lbl).classList.add("on"); }
+          });
+          if (animate) {
+            if (now > nextChat) {
+              const a = Math.floor(Math.random() * 8), bb = Math.floor(Math.random() * 8);
+              if (a !== bb) chatter.push({ a: now, b: now + 700, from: a, to: bb });
+              nextChat = now + 350 + Math.random() * 450;
+            }
+            chatter = chatter.filter((c) => now < c.b);
+            chatter.forEach((c) => {
+              const k = ease((now - c.a) / (c.b - c.a)), F = edge(c.from, P(c.to)), T = edge(c.to, P(c.from));
+              live.push({ x: F[0] + (T[0] - F[0]) * k, y: F[1] + (T[1] - F[1]) * k, col: bots[c.from].color, main: false, by: c.from, hit: c.to });
+            });
+          }
+          pool.forEach((p, i) => {
+            const L = live[i];
+            if (!L) { p.dot.setAttribute("opacity", 0); p.halo.setAttribute("opacity", 0); return; }
+            p.dot.setAttribute("cx", L.x); p.dot.setAttribute("cy", L.y); p.dot.setAttribute("fill", L.col);
+            p.dot.setAttribute("r", L.main ? 4.5 : 3); p.dot.setAttribute("opacity", L.main ? 1 : 0.8);
+            p.halo.setAttribute("cx", L.x); p.halo.setAttribute("cy", L.y); p.halo.setAttribute("fill", L.col);
+            p.halo.setAttribute("opacity", L.main ? 0.18 : 0.12);
+          });
+
+          // bots: bob, look at whatever involves them (or the main packet), show HUD-style state
+          const main = live.find((l) => l.main);
+          bots.forEach((b) => {
+            const th = thinking.find(([i, a, z]) => i === b.i && t >= a && t < z);
+            const rp = replied.find(([i, a]) => i === b.i && t >= a && t < a + 1500);
+            const own = live.find((l) => l.by === b.i || l.hit === b.i);
+            let target = own || main;
+            let lx = 0.45, ly = -0.55;
+            if (target) { const dx = target.x - b.x, dy = target.y - b.y, d = Math.hypot(dx, dy) || 1; lx = dx / d; ly = dy / d; }
+            else if (th) { lx = Math.sin(now / 300 + b.phase) * 0.6; ly = -0.6; }
+            b.look[0] += (lx - b.look[0]) * 0.15; b.look[1] += (ly - b.look[1]) * 0.15;
+            b.eyes.setAttribute("transform", `translate(${b.look[0] * b.r * 0.14} ${b.look[1] * b.r * 0.14})`);
+            const bob = animate ? Math.sin(now / 700 + b.phase) * 2.2 + (th ? Math.sin(now / 110) * 1.4 : 0) : 0;
+            const tilt = animate ? Math.sin(now / 1100 + b.phase) * 4 : -5;
+            b.g.setAttribute("transform", `translate(${b.x} ${b.y + bob}) rotate(${tilt})`);
+            if (th) { b.st.textContent = SPIN[Math.floor(now / 90) % SPIN.length]; b.st.setAttribute("fill", "#f59e0b"); }
+            else if (rp) { b.st.textContent = "✓"; b.st.setAttribute("fill", "#34d399"); }
+            else b.st.textContent = "";
+            b.nm.setAttribute("opacity", b.i === 0 || th || rp || (own && own.main) ? 1 : 0);
+          });
+        };
+
+        if (reduce) { render(10500, 0, false); document.querySelectorAll("#steps li").forEach((li) => li.classList.add("on")); return; }
+        render(0, performance.now(), true);
+        let t0 = null, running = false;
+        const frame = (now) => {
+          if (!running) return;
+          if (t0 === null) t0 = now;
+          render((now - t0) % LOOP, now, true);
+          requestAnimationFrame(frame);
+        };
+        new IntersectionObserver(([e]) => {
+          if (e.isIntersecting && !running) { running = true; t0 = null; requestAnimationFrame(frame); }
+          else if (!e.isIntersecting) running = false;
+        }, { threshold: 0.25 }).observe(svg);
+      })();
+    </script>
+
+    <!-- Interactive HUD: a browser copy of `groude hud` running against demo bots. -->
+    <script>
+      (() => {
+        const hud = document.getElementById("hud");
+        if (!hud) return;
+        const $ = (id) => document.getElementById(id);
+        const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+        const SPIN = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+
+        // Same example bots as src/server.mjs. Their lines below are demo text, not real bot output.
+        const bots = [
+          { name: "Grok Bot", group: "Primary", icon: "◉", color: "#22d3ee", role: "Primary router & assistant",
+            chat: ["Routed 3 questions to the scouts this morning.", "Inbox clear. Nothing waiting on you.", "Macro Desk brief moved to 07:30."],
+            ask: "I'd split that up: the scouts find what's new, the desks check whether it matters. Want me to fan it out?" },
+          { name: "Morning Brief", group: "Daily", icon: "☀", color: "#f59e0b", role: "Daily markets & tech brief",
+            chat: ["Daily run finished: 5 picks delivered.", "Lead story: overnight moves, then the tech tape.", "Tomorrow: two follow-ups queued."],
+            ask: "Adding it to tomorrow's brief. I'll lead with whatever moved most overnight." },
+          { name: "AI & Agents Scout", group: "Scouts", icon: "◈", color: "#34d399", role: "New AI tools & coding agents",
+            chat: ["Top pick: an open-source agent harness with model-managed context.", "Also notable: a terminal dashboard pattern for multi-agent status.", "Midday check: nothing new above the relevance bar."],
+            ask: "Scanned X for launches and demos on that. First pass: three threads worth a look, one repo with real traction." },
+          { name: "Dev Tools Scout", group: "Scouts", icon: "⌘", color: "#818cf8", role: "CLIs, TUIs & local-first apps",
+            chat: ["New TUI framework trending with the terminal crowd.", "A local-first sync engine shipped a 1.0.", "Nothing new in package managers today."],
+            ask: "Found a couple of CLIs in that space. One is tiny and local-first; I'd try that one first." },
+          { name: "Macro Desk", group: "Desk", icon: "◆", color: "#eab308", role: "Rates, FX & central banks",
+            chat: ["Curve unchanged into the close.", "Central bank speakers on the calendar this week.", "FX quiet; watching the dollar into data."],
+            ask: "Short version: watch the next policy meeting and the front end of the curve. I'll flag it if the tone shifts." },
+          { name: "Risk Desk", group: "Desk", icon: "△", color: "#f87171", role: "Drawdown & exposure checks",
+            chat: ["All positions within limits.", "One name near its stop; flagged.", "Correlation creeping up across the watchlist."],
+            ask: "Checked it against your watchlist. Nothing breaches the limits; one name is close to its stop." },
+          { name: "Screener", group: "Desk", icon: "◇", color: "#38bdf8", role: "Catalyst & factor screens",
+            chat: ["Momentum screen: 12 names pass.", "4 with a catalyst in the next two weeks.", "Value screen unchanged from yesterday."],
+            ask: "Ran the screen: 12 names pass, 4 with a catalyst in the next two weeks." },
+          { name: "Ideas: Wildcard", group: "Ideas", icon: "▹", color: "#f472b6", role: "Unconstrained ideas",
+            chat: ["Idea: a HUD for your HUDs.", "Idea: let the bots argue, then summarise.", "Idea: a bot that only reads replies to replies."],
+            ask: "Unpopular take: the boring version of this is the one that ships. Want three weird ones anyway?" },
+        ].map((b) => ({ ...b, status: "idle", started: 0, last: 0, action: null, rid: null }));
+
+        const filters = ["All", ...new Set(bots.map((b) => b.group)), "Active"];
+        const st = { f: 0, sel: 0, inbox: [], asking: false, toast: null, spin: 0, auto: true };
+        const visible = () => {
+          const f = filters[st.f];
+          if (f === "All") return bots;
+          if (f === "Active") { const a = bots.filter((b) => b.status !== "idle"); return a.length ? a : bots; }
+          return bots.filter((b) => b.group === f);
+        };
+        const current = () => visible()[st.sel] || bots[0];
+        const age = (t) => { const s = Math.max(0, Math.round((Date.now() - t) / 1000)); return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m`; };
+        const rid = () => Math.random().toString(16).slice(2, 10) + "-" + Math.random().toString(16).slice(2, 5);
+        const now = () => new Date().toTimeString().slice(0, 5);
+
+        const badge = (b, long) => {
+          const sp = `<span data-spin>${SPIN[st.spin % SPIN.length]}</span>`;
+          if (b.status === "thinking") return `<span class="c-am b">${sp} ${long ? "THINKING " : ""}<span data-age="${b.started}">${age(b.started)}</span></span>`;
+          if (b.status === "replied") return `<span class="c-em">✓ ${long ? "REPLIED " : ""}<span data-age="${b.last}">${age(b.last)}</span></span>`;
+          return long ? `<span class="dim">IDLE</span>` : `<span class="dim">·</span>`;
+        };
+
+        function render() {
+          const vis = visible();
+          if (st.sel >= vis.length) st.sel = Math.max(0, vis.length - 1);
+          const cur = current();
+          const thinking = bots.filter((b) => b.status === "thinking").length;
+          $("hud-think").innerHTML = thinking ? `<span class="c-am b"><span data-spin>${SPIN[st.spin % SPIN.length]}</span> ${thinking} thinking</span>` : `<span class="dim">· ready</span>`;
+          $("hud-filter").textContent = filters[st.f];
+          $("hud-flabel").textContent = filters[st.f];
+          $("hud-fcount").textContent = `${st.f + 1}/${filters.length}`;
+          $("hud-list").innerHTML = vis.map((b, i) =>
+            `<li data-i="${i}" class="${i === st.sel ? "sel" : ""}" style="--c:${b.color}"><span class="ic">${b.icon}</span><span class="nm">${esc(b.name)}</span><span class="st">${badge(b, false)}</span></li>`).join("");
+          $("hud-head").innerHTML =
+            `<div class="row"><span style="color:${cur.color}" class="b">${cur.icon}</span><span class="b" style="color:var(--hi)">${esc(cur.name)}</span><span class="dim">[${cur.group}]</span><span class="badge">${badge(cur, true)}</span></div><div class="role">${esc(cur.role)}</div>`;
+          let feed = "";
+          if (cur.status === "thinking") feed += `<div class="wait"><span data-spin>${SPIN[st.spin % SPIN.length]}</span> Waiting for ${esc(cur.name)} <span>(${cur.action} · <span data-age="${cur.started}">${age(cur.started)}</span> · ${cur.rid})</span></div>`;
+          let entries = st.inbox.filter((e) => e.bot === cur.name);
+          if (!entries.length && cur.name === "Grok Bot") entries = st.inbox;
+          if (!entries.length && cur.status !== "thinking") {
+            feed += `<div class="empty">No replies logged yet for ${esc(cur.name)}.<br />Press <b>Enter</b> to read recent chat or <b>a</b> to ask a question.</div>`;
+          }
+          feed += entries.slice().reverse().slice(0, 6).map((e) =>
+            `<div class="entry"><div class="meta"><span style="color:${bots.find((b) => b.name === e.bot)?.color || "#fff"}">▸</span> <span class="who">${esc(e.bot)}</span> <span class="dim"><span data-age="${e.at}">${age(e.at)}</span> ago · #${e.rid}</span></div><div class="txt">${esc(e.text)}</div></div>`).join("");
+          $("hud-feed").innerHTML = feed;
+          const t = $("hud-toast");
+          t.textContent = st.toast ? st.toast.text : "";
+          t.classList.toggle("err", !!(st.toast && st.toast.err));
+        }
+
+        function toast(text, err) {
+          st.toast = { text, err };
+          clearTimeout(toast.t);
+          toast.t = setTimeout(() => { st.toast = null; render(); }, 3500);
+          render();
+        }
+
+        function send(bot, action, message) {
+          if (bot.status === "thinking") { toast(`${bot.name} is still thinking. Give it a second.`, true); return; }
+          Object.assign(bot, { status: "thinking", started: Date.now(), action, rid: rid() });
+          toast(`Sent ${action} → ${bot.name} (#${bot.rid})`);
+          const delay = 1400 + Math.random() * 2200;
+          setTimeout(() => {
+            let text;
+            if (action === "list_bots") {
+              const groups = {};
+              bots.forEach((b) => (groups[b.group] ||= []).push(`- ${b.name} — ${b.role}`));
+              text = `Your Grok Bots (${bots.length}, demo):\n` + Object.entries(groups).map(([g, l]) => `${g}:\n${l.join("\n")}`).join("\n");
+            } else if (action === "read_chat") {
+              text = `Recent messages in "${bot.name}" (demo):\n` + bot.chat.map((c, i) => `[${["08:00", "08:01", "12:30"][i]}] ${c}`).join("\n");
+            } else {
+              text = `Re: "${message}"\n${bot.ask}`;
+            }
+            st.inbox.push({ bot: bot.name, text, at: Date.now(), rid: bot.rid });
+            if (st.inbox.length > 40) st.inbox.shift();
+            Object.assign(bot, { status: "replied", last: Date.now() });
+            render();
+          }, delay);
+          render();
+        }
+
+        function openAsk() {
+          const cur = current();
+          st.asking = true;
+          $("hud-legend").hidden = true;
+          $("hud-ask").hidden = false;
+          $("hud-ask-label").textContent = `Ask ${cur.name}:`;
+          const inp = $("hud-input");
+          inp.value = "";
+          inp.focus({ preventScroll: true });
+        }
+        function closeAsk(refocus = true) {
+          st.asking = false;
+          $("hud-ask").hidden = true;
+          $("hud-legend").hidden = false;
+          if (refocus) hud.focus({ preventScroll: true });
+        }
+
+        const actions = {
+          up: () => { st.sel = Math.max(0, st.sel - 1); render(); },
+          down: () => { st.sel = Math.min(visible().length - 1, st.sel + 1); render(); },
+          fnext: () => { st.f = (st.f + 1) % filters.length; st.sel = 0; render(); },
+          fprev: () => { st.f = (st.f - 1 + filters.length) % filters.length; st.sel = 0; render(); },
+          read: () => send(current(), "read_chat"),
+          ask: () => openAsk(),
+          list: () => send(bots[0], "list_bots"),
+          quit: () => toast("q quits the real HUD. This one stays put :)"),
+        };
+
+        let autoTyping = false;
+        const stopAuto = () => {
+          st.auto = false; hud.classList.add("touched"); $("hud-badge").style.opacity = 0;
+          if (autoTyping) { autoTyping = false; closeAsk(false); }
+        };
+
+        hud.addEventListener("keydown", (e) => {
+          if (autoTyping) stopAuto();
+          if (st.asking) return;
+          if (e.metaKey || e.ctrlKey || e.altKey) return;
+          const map = { ArrowUp: "up", k: "up", ArrowDown: "down", j: "down", Enter: "read", a: "ask", l: "list", q: "quit" };
+          let act = map[e.key];
+          if (e.key === "Tab") act = e.shiftKey ? "fprev" : "fnext";
+          if (e.key === "Escape") { hud.blur(); return; }
+          if (!act) return;
+          e.preventDefault();
+          stopAuto();
+          actions[act]();
+        });
+        hud.addEventListener("click", (e) => {
+          stopAuto();
+          const btn = e.target.closest("[data-act]");
+          const row = e.target.closest(".hud-list li");
+          if (btn) { actions[btn.dataset.act](); if (btn.dataset.act !== "ask") hud.focus({ preventScroll: true }); return; }
+          if (row) { const i = +row.dataset.i; if (i === st.sel) actions.read(); else { st.sel = i; render(); } }
+          if (!st.asking) hud.focus({ preventScroll: true });
+        });
+        $("hud-ask").addEventListener("submit", (e) => {
+          e.preventDefault();
+          const msg = $("hud-input").value.trim();
+          closeAsk();
+          if (msg) send(current(), "ask_bot", msg);
+        });
+        $("hud-input").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); closeAsk(); } });
+
+        // Spinner and ages: update in place instead of re-rendering everything.
+        setInterval(() => {
+          st.spin++;
+          const s = SPIN[st.spin % SPIN.length];
+          hud.querySelectorAll("[data-spin]").forEach((el) => (el.textContent = s));
+          if (st.spin % 10 === 0) hud.querySelectorAll("[data-age]").forEach((el) => (el.textContent = age(+el.dataset.age)));
+        }, 100);
+
+        // First time it scrolls into view: play a short scripted demo, unless someone already touched it.
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        async function autoplay() {
+          await sleep(1400); if (!st.auto) return;
+          actions.list();
+          await sleep(4200); if (!st.auto) return;
+          st.sel = 2; render();
+          await sleep(700); if (!st.auto) return;
+          st.asking = true; autoTyping = true; $("hud-legend").hidden = true; $("hud-ask").hidden = false;
+          $("hud-ask-label").textContent = `Ask ${current().name}:`;
+          const inp = $("hud-input"), q = "what shipped this week?";
+          inp.value = "";
+          for (const ch of q) { if (!autoTyping) return; inp.value += ch; await sleep(55); }
+          await sleep(450); if (!autoTyping) return;
+          autoTyping = false; closeAsk(false);
+          send(current(), "ask_bot", q);
+        }
+        const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); autoplay(); } }, { threshold: 0.5 });
+        io.observe(hud);
+        if (matchMedia("(hover: none)").matches) $("hud-hint").firstElementChild.textContent = "Tap to play";
+        render();
+      })();
+    </script>
+    <!-- Painted grounds: short brush dabs drawn live on canvas, after Monet's water lilies and Impression, Sunrise. -->
+    <script>
+      (() => {
+        const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const rand = (a, b) => a + Math.random() * (b - a);
+        const pick = (pal) => { let r = Math.random() * pal.total; for (const [c, w] of pal.list) { if ((r -= w) <= 0) return c; } return pal.list[0][0]; };
+        const tint = (hex, k) => { const n = parseInt(hex.slice(1), 16), c = [16, 8, 0].map((sh) => (n >> sh) & 255); return "rgb(" + c.map((v) => Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k))).join(",") + ")"; };
+        const palette = (list) => ({ list, total: list.reduce((s, [, w]) => s + w, 0) });
+
+        function painter(canvas, build) {
+          const ctx = canvas.getContext("2d");
+          let W = 0, H = 0, strokes = [], blobs = [], washes = [], running = false, last = 0;
+          const resize = () => {
+            const dpr = Math.min(2, devicePixelRatio || 1);
+            const r = canvas.getBoundingClientRect();
+            if (!r.width || !r.height) return;
+            W = r.width; H = r.height;
+            canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ({ strokes, blobs = [], washes = [] } = build(W, H));
+            draw(performance.now());
+          };
+          const draw = (now) => {
+            const t = now / 1000;
+            ctx.clearRect(0, 0, W, H);
+            ctx.lineCap = "round";
+            for (const w of washes) {
+              const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+              g.addColorStop(0, w.c); g.addColorStop(1, "rgba(244,238,227,0)");
+              ctx.save(); ctx.translate(w.x + (reduce ? 0 : Math.sin(t * 0.15 + w.x) * 6), w.y); ctx.scale(w.rx, w.ry);
+              ctx.globalAlpha = w.a; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 1, 0, 7); ctx.fill(); ctx.restore();
+            }
+            for (const b of blobs) { ctx.globalAlpha = b.a; ctx.fillStyle = b.c; ctx.beginPath(); ctx.arc(b.x, b.y + Math.sin(t * 0.6) * 0.6, b.r, 0, 7); ctx.fill(); }
+            for (const s of strokes) {
+              if (s.bend === undefined) { s.bend = rand(-1, 1); s.c2 = tint(s.c, rand(-0.18, 0.32)); s.off = rand(0.35, 0.6) * (Math.random() < 0.5 ? -1 : 1); }
+              const sway = reduce ? 0 : Math.sin(t * s.sp + s.ph) * s.amp;
+              ctx.globalAlpha = s.a * (reduce ? 1 : 0.86 + 0.14 * Math.sin(t * s.sp * 1.3 + s.ph * 2));
+              ctx.strokeStyle = s.c;
+              const dx = Math.cos(s.ang) * s.len / 2, dy = Math.sin(s.ang) * s.len / 2, bend = s.len * 0.12 * s.bend;
+              // pass 1: wide, pale body of the dab
+              const a0 = ctx.globalAlpha;
+              ctx.globalAlpha = a0 * 0.8; ctx.lineWidth = s.w;
+              ctx.beginPath(); ctx.moveTo(s.x - dx + sway, s.y - dy); ctx.quadraticCurveTo(s.x + sway, s.y + bend, s.x + dx + sway, s.y + dy); ctx.stroke();
+              // pass 2: narrower, offset, more pigment
+              const ox = -Math.sin(s.ang) * s.w * s.off, oy = Math.cos(s.ang) * s.w * s.off;
+              ctx.globalAlpha = a0 * 0.9; ctx.lineWidth = s.w * 0.6; ctx.strokeStyle = s.c2;
+              ctx.beginPath(); ctx.moveTo(s.x - dx * 0.75 + sway + ox, s.y - dy * 0.75 + oy); ctx.quadraticCurveTo(s.x + sway + ox, s.y + bend * 0.6 + oy, s.x + dx * 0.55 + sway + ox, s.y + dy * 0.55 + oy); ctx.stroke();
+            }
+            ctx.globalAlpha = 1;
+          };
+          const loop = (now) => { if (!running) return; if (now - last > 33) { draw(now); last = now; } requestAnimationFrame(loop); };
+          resize();
+          let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(resize, 150); });
+          if (!reduce) new IntersectionObserver(([e]) => {
+            if (e.isIntersecting && !running) { running = true; requestAnimationFrame(loop); } else if (!e.isIntersecting) running = false;
+          }).observe(canvas);
+        }
+
+        // The pond: horizontal dabs of water, violet and sage, lily pads with a few rose and poppy flowers.
+        const water = palette([["#7fa3bd", 5], ["#9db8cc", 5], ["#6d8fae", 3], ["#b7cbd8", 4], ["#9b98c9", 4], ["#b3aed6", 3], ["#8580b8", 2], ["#a6c09a", 3], ["#8fae8b", 2], ["#efe2b0", 2], ["#f6efd9", 3]]);
+        const pads = palette([["#8fae8b", 4], ["#6f8f6d", 3], ["#a6c09a", 3], ["#7d9f86", 2]]);
+        const flowers = palette([["#e7a6a6", 4], ["#f1c4c0", 3], ["#cf5236", 1], ["#f6efd9", 2]]);
+        const pond = document.getElementById("pond");
+        if (pond) painter(pond, (W, H) => {
+          const strokes = [];
+          const n = Math.round((W * H) / 520);
+          for (let i = 0; i < n; i++) {
+            const x = Math.random() * W, y = Math.random() * H;
+            // keep it lighter behind the headline (left, upper-middle) and denser to the right and top
+            const textZone = x < W * 0.55 && y > H * 0.12 && y < H * 0.75;
+            const keep = (textZone ? 0.28 : 0.9) * (1 - (y / H) * 0.45);
+            if (Math.random() > keep) continue;
+            const depth = y / H;
+            strokes.push({ x, y, len: rand(14, 46) * (1 - depth * 0.3), w: rand(3, 8), ang: rand(-0.18, 0.18), c: pick(water), a: rand(0.16, 0.42) * (textZone ? 0.65 : 1), ph: rand(0, 6.28), sp: rand(0.25, 0.7), amp: rand(0.6, 2.2) });
+          }
+          const washes = [];
+          const washPal = ["#9db8cc", "#b3aed6", "#a6c09a", "#b7cbd8", "#efe2b0", "#9b98c9"];
+          for (let i = 0; i < 14; i++) {
+            const x = W * rand(0.35, 1.05), y = H * rand(-0.05, 0.75);
+            washes.push({ x, y, rx: W * rand(0.14, 0.3), ry: H * rand(0.08, 0.18), c: washPal[i % washPal.length], a: rand(0.28, 0.5) * (x < W * 0.55 ? 0.5 : 1) });
+          }
+          for (let i = 0; i < 4; i++) washes.push({ x: W * rand(0, 0.4), y: H * rand(0, 0.15), rx: W * 0.25, ry: H * 0.07, c: washPal[i], a: 0.3 });
+          const padCount = Math.max(4, Math.round(W / 240));
+          for (let p = 0; p < padCount; p++) {
+            const cx = W * rand(0.5, 0.98), cy = H * rand(0.08, 0.62), rx = rand(40, 80), ry = rx * rand(0.28, 0.4);
+            for (let i = 0; i < 46; i++) {
+              const a = rand(0, 6.28), rr = Math.sqrt(Math.random());
+              strokes.push({ x: cx + Math.cos(a) * rx * rr, y: cy + Math.sin(a) * ry * rr, len: rand(10, 24), w: rand(4, 8), ang: rand(-0.4, 0.4), c: pick(pads), a: rand(0.35, 0.62), ph: rand(0, 6.28), sp: rand(0.2, 0.5), amp: rand(0.3, 1) });
+            }
+            if (Math.random() < 0.75) for (let i = 0; i < 9; i++) {
+              strokes.push({ x: cx + rand(-9, 9), y: cy - ry * 0.3 + rand(-5, 4), len: rand(5, 11), w: rand(3, 6), ang: rand(-1.4, 1.4), c: pick(flowers), a: rand(0.55, 0.85), ph: rand(0, 6.28), sp: rand(0.3, 0.6), amp: 0.4 });
+            }
+          }
+          return { strokes, washes };
+        });
+
+        // Impression, Sunrise: blue-grey harbour, orange sun, its broken reflection, a few dark boats.
+        const harbour = palette([["#8a9aa8", 5], ["#a3afb8", 4], ["#6f8192", 3], ["#b9b4ae", 3], ["#9aa7b0", 3], ["#c9b3a6", 2], ["#d9a88e", 1]]);
+        const sun = document.getElementById("sunrise");
+        if (sun) painter(sun, (W, H) => {
+          const strokes = [];
+          const n = Math.round((W * H) / 300);
+          for (let i = 0; i < n; i++) {
+            const y = Math.random() * H;
+            strokes.push({ x: Math.random() * W, y, len: rand(16, 52), w: rand(3, 7), ang: rand(-0.12, 0.12), c: pick(harbour), a: rand(0.22, 0.5), ph: rand(0, 6.28), sp: rand(0.3, 0.8), amp: rand(0.8, 2.4) });
+          }
+          const sx = W * 0.64, sy = H * 0.3;
+          for (let i = 0; i < 16; i++) {
+            const y = sy + 22 + i * rand(8, 11), spread = 4 + i * 1.6;
+            for (let k = 0; k < 2; k++) strokes.push({ x: sx + rand(-spread, spread), y, len: rand(10, 26) * (1 - i / 22), w: rand(3, 5), ang: rand(-0.08, 0.08), c: i % 3 ? "#e2643a" : "#f0a070", a: 0.85 - i * 0.04, ph: rand(0, 6.28), sp: rand(0.6, 1.2), amp: rand(1.2, 3) });
+          }
+          [[0.36, 0.62, 1], [0.5, 0.7, 0.8], [0.8, 0.58, 0.6]].forEach(([bx, by, s]) => {
+            for (let i = 0; i < 5; i++) strokes.push({ x: W * bx + rand(-10, 10) * s, y: H * by + rand(-3, 3), len: rand(8, 22) * s, w: rand(4, 7) * s, ang: i === 4 ? -1.4 : rand(-0.1, 0.1), c: "#33414d", a: rand(0.55, 0.8), ph: rand(0, 6.28), sp: 0.4, amp: 0.8 });
+          });
+          const washes = [{ x: sx, y: sy, rx: W * 0.18, ry: H * 0.5, c: "#e8b49a", a: 0.45 }, { x: W * 0.25, y: H * 0.5, rx: W * 0.35, ry: H * 0.5, c: "#a3afb8", a: 0.4 }, { x: W * 0.9, y: H * 0.6, rx: W * 0.3, ry: H * 0.5, c: "#8a9aa8", a: 0.35 }];
+          return { strokes, washes, blobs: [{ x: sx, y: sy, r: 26, c: "#f0a070", a: 0.35 }, { x: sx, y: sy, r: 17, c: "#e2643a", a: 0.95 }] };
+        });
+      })();
+    </script>
+    <!-- ASCII pond: water lilies drawn in characters, the groude face floating on top. -->
+    <script>
+      (() => {
+        const cv = document.getElementById("ascii-pond");
+        if (!cv) return;
+        const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const FACE = {"chars":["                     ++&&&&&&&&*+                     ","                 +&&&&&&&&&&&&&&&&&&*                 ","              +&&&&&&&&&&&&&&&&&&&&&&&&*              ","         +*  &&&&&&&&&&&&&&&&&&&&&&&&&&& +  #         ","        *%@#++&&&&&&&&&&&&&&&&&&&&&&&&&&   *  *&      ","     +&+ +++ &&&&&&&&&&&&&&&&&&&&@o&&&&&&&&&&&&&&&    ","   +&&&&&&&&&&&&&&&&&&&o&&&&&&&&o@@@#&&&&&&&&&&&&&&+  ","  *&&&&&&&&&&&&&&&&&&#@@@&&&&&#@@@@@@@@#&&&&&&&&&&&&  ","  &&&&&&&&&&&&&&&&&&@@@@@@@@@@@@@@@%  @@@@@@&&&&&&&&& ","  &&&&&&&&&&&&&&&o@@@@@@@@@@  @@@@@#  @@@@@@&&&&&&&&  ","  &&&&&&*&&&#o@@@@@@@@@@@@@@  @@@@@#  @@@@@@& &&&&&+  ","   +&&&&  &@@@@@@@@@@@@@@@@@  @@@@@@@@@@@@@%   ++     ","          +@@@@@@@@@@@@@@@@@@@@@@@@@@ooo@@@*          ","           #@@@@@%@@@@@@@@@@@@@@@@@@@@@@@@#           ","            *@@@@@@@@@@@@@@@@@@@@@@@@@@@@*            ","              #@@@@@@@@@@@@@@@@@@@@@@@@%              ","                #@@@@@@@@@@@@@@@@@@@@#                ","                   *%@@@@@@@@@@@@%*                   "],"cols":[".....................012333333340.....................",".................13333333333333333332.................","..............03333333333333333333333331..............",".........05..333333333333333333333333333.6..7.........","........589:;13333333333333333333<333333...=..>3......",".....03;.0?0.3333333333@3333333339A333333332333333....","...?333333333333333333<B33333333CDDDE33333333333333F..","..2333333333333333333EDDBG3333HIDDDDDDBHJ33333333333..","..33333333333333333<9DIIDDDDDDDDDDDK..DDDDD9333333333.","..33333333333333GLIDIIIIIDDD..DDDDD7..DDDDDDM3333333..","..333333233NEC9DDIIIIIIIIIII..DDDDD7..DDDDDD2.33333?..","...O3332..3DDDIIIIDDDIIDDIII..DDDDDDDDDDDDDB...?P.....","..........ODDIDDI999IDIIIDIIDDDDDDDD9CCQDDDR..........","...........SDDDD9BB9IDIIIIIDDIIDDIDDDDDDDDT...........","............=DDDDDIIIIIIIIIIIIIIIIIIIIDDD=............","..............UIDIIIIDDDDIIDDDDDDIDDIIIK..............","................VIIIDDDIIIIIIIIDIIDII7................","...................WXIIIIIIIDIIIIY=..................."],"pal":["#824632","#aa4632","#be5a46","#d25a46","#aa5a32","#965a46","#464646","#969696","#e6d2be","#fae6d2","#aa826e","#82321e","#e6826e","#6e6e6e","#be5a32","#6e3232","#d26e46","#e6aa96","#fad2be","#fabeaa","#fafae6","#e69682","#824646","#e66e5a","#e6aa82","#fae6e6","#e66e46","#bebeaa","#e6be96","#e65a46","#e6825a","#964632","#823232","#fabebe","#966e5a","#beaa96","#aaaa96","#beaaaa","#969682","#826e6e","#d2beaa","#d2bebe"]};
+        const ctx = cv.getContext("2d");
+        const rand = (a, b) => a + Math.random() * (b - a);
+        const WATER = ["#2c4258", "#3b5570", "#4d6b88", "#6d8fae", "#8fb0c8", "#9b98c9", "#b3aed6"];
+        const PADS = ["#5d7f5b", "#6f8f6d", "#8fae8b", "#a6c09a"];
+        const FLOW = ["#f1c4c0", "#e7a6a6", "#cf5236", "#f6efd9"];
+        const RAMP = [" ", " ", ".", "-", "~", "=", "~", "-", ".", " "];
+        let W, H, fs, cw, chh, cols, rows, pads = [], stones = [], mouse = null, running = false, last = 0;
+
+        function layout() {
+          const r = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+          W = r.width; H = r.height; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          fs = W < 700 ? 10 : 13;
+          ctx.font = `${fs}px ui-monospace, "SF Mono", Menlo, monospace`;
+          cw = ctx.measureText("M").width; chh = fs * 1.18;
+          cols = Math.ceil(W / cw); rows = Math.ceil(H / chh);
+          pads = [];
+          const fc = cols / 2, fr = rows / 2, fw = FACE.chars[0].length / 2 + 6, fh = FACE.chars.length / 2 + 2;
+          const n = Math.max(5, Math.round(cols / 16));
+          for (let tries = 0; pads.length < n && tries < 400; tries++) {
+            const rx = rand(4, 11), ry = rx * rand(0.28, 0.36), cx = rand(rx, cols - rx), cy = rand(ry + 1, rows - ry - 1);
+            if (Math.abs(cx - fc) < fw + rx && Math.abs(cy - fr) < fh + ry) continue;
+            if (pads.some((p) => Math.hypot((p.cx - cx) / 1, (p.cy - cy) * 2.4) < p.rx + rx)) continue;
+            pads.push({ cx, cy, rx, ry, notch: rand(0, 6.28), col: PADS[(Math.random() * PADS.length) | 0], flower: Math.random() < 0.6 ? FLOW[(Math.random() * FLOW.length) | 0] : null, ph: rand(0, 6.28) });
+          }
+          draw(performance.now());
+        }
+
+        function padAt(c, r, t) {
+          for (const p of pads) {
+            const dx = (c - p.cx - Math.sin(t * 0.4 + p.ph) * 0.6) / p.rx, dy = (r - p.cy) / p.ry, d = dx * dx + dy * dy;
+            if (d > 1) continue;
+            const a = Math.atan2(dy, dx), da = Math.abs(((a - p.notch + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+            if (da < 0.3 && d > 0.05) return null;  // the notch in the pad
+            if (p.flower && d < 0.09) return [d < 0.03 ? "o" : "*", p.flower];
+            return [d > 0.75 ? "%" : d > 0.4 ? "#" : "@", p.col];
+          }
+          return null;
+        }
+
+        function draw(now) {
+          const t = now / 1000;
+          ctx.clearRect(0, 0, W, H);
+          ctx.textBaseline = "top";
+          const fr0 = FACE.chars.length, fc0 = FACE.chars[0].length;
+          const bob = reduce ? 0 : Math.sin(t * 0.9) * chh * 0.35;
+          const fx = Math.round(cols / 2 - fc0 / 2), fy = Math.round(rows / 2 - fr0 / 2);
+          // silhouette mask so the eyes stay dark
+          const span = FACE.chars.map((l) => [l.search(/\S/), l.length - l.trimEnd().length]);
+          stones = stones.filter((s) => t - s.t < 4);
+          let lastCol = "";
+          for (let r = 0; r < rows; r++) {
+            const fy2 = r - fy;
+            for (let c = 0; c < cols; c++) {
+              if (fy2 >= 0 && fy2 < fr0) {
+                const [a, b] = span[fy2], fc = c - fx;
+                if (a >= 0 && fc >= a && fc < fc0 - b) continue;
+              }
+              const px = c * cw, py = r * chh;
+              let rip = 0;
+              if (mouse) { const d = Math.hypot(px - mouse.x, (py - mouse.y) * 1.3); rip += Math.sin(d / 9 - t * 5) * Math.exp(-d / 110) * 1.3; }
+              for (const s of stones) { const d = Math.hypot(px - s.x, (py - s.y) * 1.3), age = t - s.t, rad = age * 170; rip += Math.exp(-(((d - rad) / 16) ** 2)) * Math.exp(-age * 0.9) * 2.2; }
+              const pad = padAt(c + Math.round(rip * 0.8), r, t);
+              let ch, col;
+              if (pad) { [ch, col] = pad; }
+              else {
+                const v = Math.sin(c * 0.16 + t * 0.7 + Math.sin(r * 0.37 + t * 0.2) * 1.6) * 0.55 + Math.sin(r * 0.6 - t * 0.5 + c * 0.04) * 0.45 + rip;
+                const k = Math.floor(((v + 1.6) / 3.2) * RAMP.length);
+                ch = RAMP[Math.max(0, Math.min(RAMP.length - 1, k))];
+                if (ch === " ") continue;
+                const depth = r / rows;
+                const ci = Math.max(0, Math.min(WATER.length - 1, Math.round((1 - depth) * 3.2 + v * 1.4 + (Math.sin(c * 0.05 + r * 0.3) > 0.7 ? 2 : 0))));
+                col = WATER[ci];
+              }
+              if (col !== lastCol) { ctx.fillStyle = col; lastCol = col; }
+              ctx.fillText(ch, px, py);
+            }
+          }
+          // the face, floating
+          for (let r = 0; r < fr0; r++) {
+            const line = FACE.chars[r], ks = FACE.cols[r];
+            for (let c = 0; c < fc0; c++) {
+              const ch = line[c];
+              if (ch === " ") continue;
+              const col = FACE.pal[ks.charCodeAt(c) - 48];
+              if (col !== lastCol) { ctx.fillStyle = col; lastCol = col; }
+              ctx.fillText(ch, (fx + c) * cw, (fy + r) * chh + bob);
+            }
+          }
+        }
+
+        const loop = (now) => { if (!running) return; if (now - last > 40) { draw(now); last = now; } requestAnimationFrame(loop); };
+        const pos = (e) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+        cv.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") mouse = pos(e); });
+        cv.addEventListener("pointerleave", () => (mouse = null));
+        cv.addEventListener("pointerdown", (e) => { stones.push({ ...pos(e), t: performance.now() / 1000 }); if (reduce) draw(performance.now()); });
+        layout();
+        let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(layout, 150); });
+        if (!reduce) new IntersectionObserver(([e]) => {
+          if (e.isIntersecting && !running) { running = true; requestAnimationFrame(loop); } else if (!e.isIntersecting) running = false;
+        }).observe(cv);
+      })();
+    </script>
   </body>
 </html>
